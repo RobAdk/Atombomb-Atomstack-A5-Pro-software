@@ -1340,7 +1340,8 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
                       contrast=25.0, brightness=15.0, gamma=1.0,
                       black_pct=10.0, white_pct=100.0,
                       x_mm=0.0, y_mm=0.0,
-                      bg_remove=False, bg_tol=25.0, mask_b64=None):
+                      bg_remove=False, bg_tol=25.0, mask_b64=None,
+                      clip=None):
     """G-code that raster-etches an uploaded image onto material.
 
     The image is resampled to one cell per `step` mm and burned as
@@ -1372,6 +1373,47 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
     x_mm = float(x_mm)
     y_mm = float(y_mm)
 
+    # Optional piece-shape clip: burn rows are cut off at the workpiece
+    # outline so etches on non-rectangular pieces stay inside their
+    # shape. clip = {shape, x, y, w, h, r} in the same work coordinates
+    # the image placement uses (the UI converts board -> work).
+    clip_shape = (clip or {}).get("shape") or "rect"
+    if clip_shape not in ("rect", "circle", "ellipse", "rrect"):
+        clip_shape = "rect"
+
+    def clip_xrange(y):
+        """Allowed X range [xl, xh] for machine row y, or None when the
+        row misses the clip shape entirely."""
+        if not clip:
+            return None
+        cx0 = float(clip.get("x", 0)); cy0 = float(clip.get("y", 0))
+        cw = float(clip.get("w", 0)); ch = float(clip.get("h", 0))
+        if cw <= 0 or ch <= 0:
+            return None
+        xl, xh = cx0, cx0 + cw
+        if clip_shape == "rect":
+            return [xl, xh]
+        ccx, ccy = cx0 + cw / 2.0, cy0 + ch / 2.0
+        rx, ry = cw / 2.0, ch / 2.0
+        if clip_shape in ("circle", "ellipse"):
+            dy = (y - ccy) / ry
+            if abs(dy) >= 1.0:
+                return None
+            hw = rx * math.sqrt(max(0.0, 1.0 - dy * dy))
+            return [ccx - hw, ccx + hw]
+        # rrect: full width except inside the corner bands, where the
+        # radius-r corner circles pull the edges in
+        rr = max(0.0, min(float(clip.get("r") or 0), min(cw, ch) / 2.0))
+        if rr <= 0:
+            return [xl, xh]
+        d = min(y - cy0, cy0 + ch - y)  # depth into a corner band
+        if d < rr:
+            dy = min(rr, rr - d)        # offset from the corner centre
+            dx = math.sqrt(max(0.0, rr * rr - dy * dy))
+            inset = rr - dx
+            return [xl + inset, xh - inset]
+        return [xl, xh]
+
     out = ["G21", "G90", "M5", "M4", "S0"]
     drawn = 0.0
     travels = 0
@@ -1387,6 +1429,12 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
         row_started = False
         cur_s = 0
         n = len(row)
+        if clip:
+            cr = clip_xrange(y)
+            if cr is None:
+                continue  # row falls entirely outside the piece shape
+        else:
+            cr = None
 
         def xedge(c):
             """Machine X of the boundary between image columns c-1 and c.
@@ -1411,6 +1459,11 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
         # right->left (serpentine) so travel between rows stays short.
         for (i, j, s) in (burn_runs if ltr else burn_runs[::-1]):
             xlo, xhi = xedge(i), xedge(j)
+            if cr is not None:
+                # clip the run to the piece outline on this row
+                xlo = max(xlo, cr[0]); xhi = min(xhi, cr[1])
+                if xhi - xlo <= 1e-9:
+                    continue
             x0, x1 = (xlo, xhi) if ltr else (xhi, xlo)
             if not row_started:
                 out.append(f"G0 X{x0:.3f} Y{y:.3f}")
@@ -1429,7 +1482,11 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
             else:
                 out.append(f"G1 X{x1:.3f} S{s}")
             runs += 1
-            burned_cells += (j - i)
+            if cr is not None:
+                # abs(): rtl (serpentine) rows burn right-to-left
+                burned_cells += max(0, int(round(abs(x1 - x0) / step)))
+            else:
+                burned_cells += (j - i)
             drawn += abs(x1 - x0)
             cur_x = x1
             cur_s = s
@@ -1443,6 +1500,103 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
         "burn_pct": round(100.0 * burned_cells / max(1, cols * rows), 1),
     }
     return "\n".join(out) + "\n", len(out), est, stats
+
+
+def build_piece_outline_gcode(piece, power_pct=80.0, feed=300.0,
+                              passes=1):
+    """G-code tracing a workpiece outline so the piece can be cut out.
+
+    piece = {x, y, w, h, shape, r} in work coordinates (the UI sends the
+    piece through the same work-offset transform as every other job).
+    rect and rrect trace lines and R-arcs; circle traces two half-circle
+    G2 arcs with I/J; ellipse is approximated with short line segments.
+    passes repeats the closed loop. Returns (gcode_text, lines, est_min).
+    """
+    x = float(piece.get("x", 0)); y = float(piece.get("y", 0))
+    w = max(1.0, float(piece.get("w", 10)))
+    h = max(1.0, float(piece.get("h", 10)))
+    shape = piece.get("shape") or "rect"
+    if shape not in ("rect", "circle", "ellipse", "rrect"):
+        shape = "rect"
+    rr = max(0.0, min(float(piece.get("r") or 0), min(w, h) / 2.0))
+    power_pct = max(0.0, min(100.0, float(power_pct)))
+    s_val = int(round(power_pct * 10))
+    feed = max(1.0, float(feed))
+    passes = max(1, min(20, int(passes)))
+
+    out = ["G21", "G90", "M5", "M4", "S0"]
+    state = {"x": None, "y": None, "drawn": 0.0}
+
+    def travel(x1, y1):
+        out.append(f"G0 X{x1:.3f} Y{y1:.3f}")
+        state["x"], state["y"] = x1, y1
+
+    def burn(x1, y1, length=None):
+        px = state["x"]; py = state["y"]
+        if length is None:
+            length = math.hypot(x1 - (px if px is not None else x1),
+                                y1 - (py if py is not None else y1))
+        state["drawn"] += length
+        out.append(f"G1 X{x1:.3f} Y{y1:.3f} S{s_val} F{feed:.0f}")
+        state["x"], state["y"] = x1, y1
+
+    def arc(x1, y1, length, ccw, ij=None, r=None):
+        state["drawn"] += length
+        cmd = "G3" if ccw else "G2"
+        tail = (f"I{ij[0]:.3f} J{ij[1]:.3f}" if ij is not None
+                else f"R{r:.3f}")
+        out.append(f"{cmd} X{x1:.3f} Y{y1:.3f} {tail} "
+                   f"S{s_val} F{feed:.0f}")
+        state["x"], state["y"] = x1, y1
+
+    if shape == "rect":
+        def loop():
+            travel(x, y)
+            burn(x + w, y); burn(x + w, y + h)
+            burn(x, y + h); burn(x, y)
+    elif shape == "rrect":
+        q = math.pi * rr / 2.0  # quarter-arc length
+
+        def loop():
+            travel(x + rr, y)
+            burn(x + w - rr, y)
+            arc(x + w, y + rr, q, True, r=rr)
+            burn(x + w, y + h - rr)
+            arc(x + w - rr, y + h, q, True, r=rr)
+            burn(x + rr, y + h)
+            arc(x, y + h - rr, q, True, r=rr)
+            burn(x, y + rr)
+            arc(x + rr, y, q, True, r=rr)
+    elif shape == "circle":
+        cx, cy = x + w / 2.0, y + h / 2.0
+        rad = min(w, h) / 2.0  # circle pieces keep w==h; be forgiving
+
+        def loop():
+            travel(cx + rad, cy)
+            arc(cx - rad, cy, math.pi * rad, False, ij=(-rad, 0.0))
+            arc(cx + rad, cy, math.pi * rad, False, ij=(rad, 0.0))
+    else:  # ellipse: Ramanujan-perimeter-seeded line approximation
+        rx, ry = w / 2.0, h / 2.0
+        cx, cy = x + rx, y + ry
+        per = (math.pi * (3 * (rx + ry)
+               - math.sqrt((3 * rx + ry) * (rx + 3 * ry))))
+        n = max(48, min(720, int(round(per / 0.5))))
+
+        def loop():
+            px0 = cx + rx; py0 = cy
+            travel(px0, py0)
+            for k in range(1, n + 1):
+                t = 2.0 * math.pi * k / n
+                qx, qy = cx + rx * math.cos(t), cy + ry * math.sin(t)
+                burn(qx, qy, math.hypot(qx - px0, qy - py0))
+                px0, py0 = qx, qy
+
+    for _ in range(passes):
+        loop()
+        out.append("S0")  # laser off between passes
+    out.append("M5")
+    est = state["drawn"] / feed + passes * 15.0 / 6000.0 + 3.0
+    return "\n".join(out) + "\n", len(out), est
 
 
 # ---------- web server ----------
@@ -1826,6 +1980,20 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
         <input type="file" id="canvasFile" accept=".json,application/json"
         style="display:none">
         <span class="pos" id="piecesInfo">1 piece</span>
+      </div>
+      <div class="row">
+        <label>Shape
+        <select id="pieceShape" title="Outline shape of the selected piece">
+          <option value="rect">Rectangle</option>
+          <option value="circle">Circle</option>
+          <option value="ellipse">Ellipse</option>
+          <option value="rrect">Rounded rect</option>
+        </select></label>
+        <label id="pieceRLab" style="display:none">Corner R
+        <input type="number" id="pieceR" value="5" min="0.5" step="0.5"
+        > mm</label>
+        <button id="btnCutPiece" title="Cut the selected piece outline using the SVG cut power / feed / passes">Cut outline</button>
+        <span class="pos">image etches clip to the piece outline</span>
       </div>
     </div>
   </div>
@@ -2282,7 +2450,10 @@ function readPieceInputs(){
   x=Math.max(0,Math.min(x,Math.max(0,W-1)));
   y=Math.max(0,Math.min(y,Math.max(0,H-1)));
   // keep the pieces list in sync with the boxes, not just the alias
-  const p={x,y,w,h};
+  const sh=($('pieceShape')&&$('pieceShape').value)||'rect';
+  const rr=Math.max(0.5,parseFloat($('pieceR').value)||5);
+  const p={x,y,w,h,shape:sh,
+    r:sh==='rrect'?Math.min(rr,Math.min(w,h)/2):0};
   if(actIdx<0||actIdx>=pieces.length){pieces.push(p);actIdx=pieces.length-1;}
   else pieces[actIdx]=p;
   return p;
@@ -2291,6 +2462,10 @@ function syncPieceInputs(){
   if(!piece)return;
   $('pieceW').value=Math.round(piece.w);$('pieceH').value=Math.round(piece.h);
   $('pieceX').value=Math.round(piece.x);$('pieceY').value=Math.round(piece.y);
+  const sh=piece.shape||'rect';
+  if($('pieceShape'))$('pieceShape').value=sh;
+  if($('pieceR'))$('pieceR').value=Math.round((piece.r||5)*10)/10;
+  const rl=$('pieceRLab');if(rl)rl.style.display=sh==='rrect'?'':'none';
 }
 // ---- multi-piece canvas helpers ----
 function setAct(i){
@@ -2308,14 +2483,16 @@ function updPiecesInfo(){
   const d=$('btnDelPiece');if(d)d.disabled=false;
 }
 function savePieces(){
-  try{api('pieces',{pieces:pieces.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h})),
+  try{api('pieces',{pieces:pieces.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,
+    shape:p.shape||'rect',r:p.r||0})),
     imgCopies:imgCopies.map(c=>({x:c.x,y:c.y}))})
     .catch(()=>{});}catch(e){}
 }
 // ---- undo / redo: snapshot the layout before each edit ----
 let undoStack=[],redoStack=[],editFocus=null,dragUndoSnap=null;
 function snapState(){return JSON.stringify({
-  p:pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h})),
+  p:pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
+    shape:q.shape||'rect',r:q.r||0})),
   c:imgCopies.map(q=>({x:q.x,y:q.y})),a:actIdx,s:imgSel});}
 function pushUndo(s){undoStack.push(s);
   if(undoStack.length>60)undoStack.shift();
@@ -2323,7 +2500,8 @@ function pushUndo(s){undoStack.push(s);
 function pushUndoNow(){pushUndo(snapState());}
 function applySnap(js){const o=JSON.parse(js);
   pieces.splice(0,pieces.length);
-  o.p.forEach(q=>pieces.push({x:q.x,y:q.y,w:q.w,h:q.h}));
+  o.p.forEach(q=>pieces.push({x:q.x,y:q.y,w:q.w,h:q.h,
+    shape:q.shape||'rect',r:q.r||0}));
   imgCopies.splice(0,imgCopies.length);
   o.c.forEach(q=>imgCopies.push({x:q.x,y:q.y}));
   actIdx=pieces.length?Math.max(0,Math.min(o.a,pieces.length-1)):-1;
@@ -2370,7 +2548,9 @@ function renderTree(){
   pieces.forEach((p,i)=>{
     const sel=selP.has(i)||(selP.size===0&&selI.size>0&&
       kids[i].some(j=>selI.has(j)));
-    s+=row('p',i,'▸ Piece '+(i+1)+' <span class="tdim">'+
+    const shp=(p.shape&&p.shape!=='rect')?
+      ' '+(p.shape==='rrect'?'rounded':p.shape):'';
+    s+=row('p',i,'▸ Piece '+(i+1)+shp+' <span class="tdim">'+
       Math.round(p.w)+'×'+Math.round(p.h)+'</span>',sel);
     kids[i].forEach(j=>{
       s+=row('i',j,'🖼 image copy '+(j+1),selI.has(j));});});
@@ -2451,9 +2631,11 @@ function copySelection(){
   else if(selI.size){const c=imgCopies[selI.values().next().value];
     ax=c.x;ay=c.y;}
   else if(piece){ax=piece.x;ay=piece.y;
-    items.push({kind:'p',dx:0,dy:0,w:piece.w,h:piece.h});}
+    items.push({kind:'p',dx:0,dy:0,w:piece.w,h:piece.h,
+      shape:piece.shape||'rect',r:piece.r||0});}
   for(const i of selP){const p=pieces[i];
-    items.push({kind:'p',dx:p.x-ax,dy:p.y-ay,w:p.w,h:p.h});}
+    items.push({kind:'p',dx:p.x-ax,dy:p.y-ay,w:p.w,h:p.h,
+      shape:p.shape||'rect',r:p.r||0});}
   for(const i of selI){const c=imgCopies[i];
     items.push({kind:'i',dx:c.x-ax,dy:c.y-ay});}
   pieceClip={items:items};
@@ -2470,7 +2652,8 @@ function pasteClipAt(x,y){
     if(boardWs){
       px=Math.min(px,Math.max(0,boardWs.x_max-sz.w));
       py=Math.min(py,Math.max(0,boardWs.y_max-sz.h));}
-    if(it.kind==='p'){pieces.push({x:px,y:py,w:it.w,h:it.h});
+    if(it.kind==='p'){pieces.push({x:px,y:py,w:it.w,h:it.h,
+      shape:it.shape||'rect',r:it.r||0});
       nP.push(pieces.length-1);}
     else{imgCopies.push({x:px,y:py});nI.push(imgCopies.length-1);}}
   selP=new Set(nP);selI=new Set(nI);
@@ -2495,6 +2678,29 @@ function svgToBoard(ev){
   const m=svg.getScreenCTM();if(!m)return[0,0];
   const p=pt.matrixTransform(m.inverse());
   return[p.x,(boardWs?boardWs.y_max:0)-p.y];
+}
+// SVG tag for a piece outline in board space (H = board height, the
+// y-flip happens here). Every shape keeps its x/y/w/h bounding box, so
+// placement, drag and the resize handles work for all shapes.
+function pieceShapeTag(pc,H,attr,fill,stroke,sw,op,dash){
+  const px=pc.x,py=H-pc.y-pc.h;
+  const sh=pc.shape||'rect';
+  const common=' '+attr+' fill="'+fill+'" stroke="'+stroke+
+    '" stroke-width="'+sw+'" opacity="'+op+
+    (dash?'" stroke-dasharray="'+dash:'')+
+    '" style="cursor:grab"';
+  if(sh==='circle'||sh==='ellipse'){
+    const cx=(px+pc.w/2).toFixed(2),cy=(py+pc.h/2).toFixed(2);
+    if(sh==='circle')
+      return '<circle'+common+' cx="'+cx+'" cy="'+cy+'" r="'+
+        (Math.min(pc.w,pc.h)/2).toFixed(2)+'"/>';
+    return '<ellipse'+common+' cx="'+cx+'" cy="'+cy+'" rx="'+
+      (pc.w/2).toFixed(2)+'" ry="'+(pc.h/2).toFixed(2)+'"/>';
+  }
+  const rx=(sh==='rrect'&&pc.r>0)?' rx="'+(Math.round(pc.r*100)/100)+
+    '"':'';
+  return '<rect'+common+' x="'+px+'" y="'+py+'" width="'+pc.w+
+    '" height="'+pc.h+'"'+rx+'/>';
 }
 function drawGrid(){
   const svg=$('gridSvg');
@@ -2588,11 +2794,9 @@ function drawGrid(){
   pieces.forEach((pc,i)=>{
     const isA=i===actIdx;
     const px=pc.x,py=H-pc.y-pc.h;
-    s+='<rect '+(isA?'id="pieceRect" ':'class="pc" data-i="'+i+'" ')+
-      'x="'+px+'" y="'+py+'" width="'+pc.w+'" height="'+pc.h+
-      '" fill="rgba(59,130,246,'+(isA?'.16)':'.06')+'" stroke="#3b82f6" '+
-      'stroke-width="'+(isA?1.4:0.8)+'" opacity="'+(isA?1:0.75)+
-      '" style="cursor:grab"/>';
+    s+=pieceShapeTag(pc,H,isA?'id="pieceRect"':'class="pc" data-i="'+i+
+      '"','rgba(59,130,246,'+(isA?'.16)':'.06')+'','#3b82f6',
+      isA?1.4:0.8,isA?1:0.75);
     if(isA){
       s+='<text x="'+px+'" y="'+(py-4)+'" font-size="10" fill="#3b82f6">'+
         Math.round(pc.w)+'×'+Math.round(pc.h)+' @ ('+
@@ -2607,14 +2811,14 @@ function drawGrid(){
           '-resize"/>';
     }
     if(selP.has(i)&&!isA)
-      s+='<rect x="'+px+'" y="'+py+'" width="'+pc.w+'" height="'+pc.h+
-        '" fill="none" stroke="#e2e8f0" stroke-width="1" '+
-        'stroke-dasharray="3 2"/>';
+      s+=pieceShapeTag(pc,H,'','none','#e2e8f0',1,0.9,'3 2');
   });
-  if(drawingNew)s+='<rect x="'+drawingNew.x+'" y="'+(H-drawingNew.y-
-    drawingNew.h).toFixed(2)+'" width="'+drawingNew.w+'" height="'+
-    drawingNew.h+'" fill="rgba(255,255,255,.08)" stroke="#fff" '+
-    'stroke-width="0.8" stroke-dasharray="4 3"/>';
+  if(drawingNew){
+    const dn={x:drawingNew.x,y:drawingNew.y,w:drawingNew.w,
+      h:drawingNew.h,shape:($('pieceShape')&&$('pieceShape').value)||
+      'rect',r:0};
+    s+=pieceShapeTag(dn,H,'','rgba(255,255,255,.08)','#fff',0.8,1,
+      '4 3');}
   // image copies: every placement is drawn; the selected one gets the
   // label. Drag any copy to move it (together with its group if more
   // than one item is selected).
@@ -2744,8 +2948,13 @@ window.addEventListener('pointerup',()=>{
     const d=drawingNew;drawingNew=null;
     if(d.w>=2&&d.h>=2){
       pushUndoNow();
+      const nsh=($('pieceShape')&&$('pieceShape').value)||'rect';
+      let nw=Math.round(d.w),nh=Math.round(d.h);
+      if(nsh==='circle'){const m=Math.max(nw,nh);nw=m;nh=m;}
+      const nrr=Math.max(0.5,parseFloat($('pieceR').value)||5);
       pieces.push({x:Math.round(d.x),y:Math.round(d.y),
-        w:Math.round(d.w),h:Math.round(d.h)});
+        w:nw,h:nh,shape:nsh,
+        r:nsh==='rrect'?Math.min(nrr,Math.min(nw,nh)/2):0});
       // one piece per press: fall back to the selection tool
       drawMode=false;
       $('btnDrawPiece').textContent='Draw piece';
@@ -2834,6 +3043,27 @@ function deleteSelection(){
     piece=pieces[actIdx];}
   syncPieceInputs();updPiecesInfo();drawGrid();savePieces();}
 on('btnDelPiece',()=>{deleteSelection();});
+// Cut the selected piece's outline (works for every shape) using the
+// SVG cut power/feed/passes — material cut settings preload those.
+on('btnCutPiece',async()=>{
+  if(!piece){log('select a piece first');return;}
+  const ox=offsetActive?piece.x:0,oy=offsetActive?piece.y:0;
+  const params={piece:{shape:piece.shape||'rect',r:piece.r||0,
+    x:Math.round((piece.x-ox)*10)/10,
+    y:Math.round((piece.y-oy)*10)/10,w:piece.w,h:piece.h},
+    power:parseFloat($('svgPower').value)||80,
+    feed:parseFloat($('svgFeed').value)||300,
+    passes:Math.max(1,parseInt($('svgPasses').value)||1)};
+  const shp=params.piece.shape;
+  if(!confirm('Cut the piece outline ('+(shp==='rrect'?
+    'rounded '+Math.round(piece.w)+'×'+Math.round(piece.h):shp)+
+    ') at '+params.power+'% / '+params.feed+' mm/min, '+
+    params.passes+' pass(es)? Material and focus first.'))return;
+  try{const j=await api('piece/cut',params);
+    log('piece outline cut started — about '+j.est_minutes+' min ('+
+      j.lines+' lines)');}
+  catch(e){log('piece outline cut error: '+e.message);}
+});
 on('btnUndo',()=>{doUndo();});
 on('btnRedo',()=>{doRedo();});
 
@@ -2868,7 +3098,9 @@ $('canvasFile').onchange=e=>{
       if(!proj||!Array.isArray(proj.pieces)||!proj.pieces.length)
         throw new Error('no pieces in this file');
       pieces=proj.pieces.map(p=>({x:Math.round(p.x||0),y:Math.round(p.y||0),
-        w:Math.max(1,Math.round(p.w||10)),h:Math.max(1,Math.round(p.h||10))}));
+        w:Math.max(1,Math.round(p.w||10)),h:Math.max(1,Math.round(p.h||10)),
+        shape:(['rect','circle','ellipse','rrect'].indexOf(p.shape)>=0)?
+        p.shape:'rect',r:Math.max(0,parseFloat(p.r)||0)}));
       actIdx=Math.max(0,Math.min(parseInt(proj.act,10)||0,pieces.length-1));
       piece=pieces[actIdx];
       imgCopies=(Array.isArray(proj.imgs)?proj.imgs:[]).map(c=>
@@ -2892,10 +3124,32 @@ $('canvasFile').onchange=e=>{
     }catch(err){log('load error: '+err.message);}};
   r.readAsText(f);};
 ['pieceW','pieceH','pieceX','pieceY'].forEach(id=>{
-  $(id).oninput=()=>{const p=readPieceInputs();piece=p;
+  $(id).oninput=()=>{
+    // circle pieces keep W==H: typing one dimension sets the other
+    if(piece&&piece.shape==='circle'&&(id==='pieceW'||id==='pieceH')){
+      const v=Math.max(1,parseFloat($(id).value)||1);
+      $(id==='pieceW'?'pieceH':'pieceW').value=Math.round(v);}
+    const p=readPieceInputs();piece=p;
     if(imgAspect&&$('imgLock').checked)fitImgSize();
     drawGrid();};
 });
+// shape selector: switching shape re-cuts the piece (circle forces a
+// square bounding box; rounded rects carry a corner radius)
+function applyPieceShape(){
+  if(!piece)return;
+  const sh=($('pieceShape')&&$('pieceShape').value)||'rect';
+  pushUndoNow();
+  piece.shape=sh;
+  if(sh==='circle'){
+    const w=Math.max(1,parseFloat($('pieceW').value)||piece.w);
+    piece.w=w;piece.h=w;$('pieceH').value=Math.round(w);}
+  const rr=Math.max(0.5,parseFloat($('pieceR').value)||5);
+  piece.r=sh==='rrect'?Math.min(rr,Math.min(piece.w,piece.h)/2):0;
+  if(sh==='rrect'&&$('pieceR'))$('pieceR').value=piece.r;
+  const rl=$('pieceRLab');if(rl)rl.style.display=sh==='rrect'?'':'none';
+  drawGrid();savePieces();}
+on('pieceShape',applyPieceShape);
+on('pieceR',applyPieceShape);
 let estTimer=null;
 function updateGridEst(){
   if(!boardWs||!boardWs.x_max){$('gridEst').textContent='';return;}
@@ -2935,6 +3189,22 @@ on('btnTestPatch',async()=>{
 // ---------- image etch ----------
 let imgName=null,imgAspect=null;
 window._imgFile=null;
+// Piece outline the given image copy sits on, converted to work
+// coordinates, so raster etches clip to non-rectangular pieces.
+// null when the copy is off every piece (then nothing is clipped).
+function pieceClipGeom(c){
+  const c0=c||imgCopies[imgSel]||{x:0,y:0};
+  let pi=-1;
+  for(let i=0;i<pieces.length;i++){const p=pieces[i];
+    if(c0.x>=p.x-1&&c0.x<=p.x+p.w+1&&
+       c0.y>=p.y-1&&c0.y<=p.y+p.h+1){pi=i;break;}}
+  if(pi<0)return null;
+  const p=pieces[pi];
+  const ox=offsetActive&&piece?piece.x:0,
+        oy=offsetActive&&piece?piece.y:0;
+  return{shape:p.shape||'rect',r:p.r||0,
+    x:Math.round((p.x-ox)*10)/10,y:Math.round((p.y-oy)*10)/10,
+    w:p.w,h:p.h};}
 function imgParams(){return{name:imgName,
   width:parseFloat($('imgW').value)||120,height:parseFloat($('imgH').value)||90,
   invert:$('imgInvert').checked,power_pct:parseFloat($('imgPower').value)||85,
@@ -3145,6 +3415,7 @@ function updateImgEst(){
   clearTimeout(imgEstTimer);
   imgEstTimer=setTimeout(async()=>{
     try{const p=imgParams();p.stats_only=true;
+      p.clip=pieceClipGeom();
       const j=await api('image/gcode',p);
       $('imgEst').textContent='≈ '+j.est_minutes+' min, '+j.lines+' lines, '+
         j.stats.burn_pct+'% burned';}
@@ -3372,7 +3643,8 @@ on('btnImgEtch',async()=>{
     'placed and the head is clear.';
   if(!confirm(what))return;
   try{const j=await api('image/etch',
-    Object.assign(imgParams(),{x:wb[0],y:wb[1]},batch));
+    Object.assign(imgParams(),{x:wb[0],y:wb[1]},batch,
+      {clip:pieceClipGeom(c)}));
     log('image etch started — about '+j.est_minutes+' min ('+j.lines+' lines)');}
   catch(e){log('image etch error: '+e.message);}
 });
@@ -3434,7 +3706,8 @@ on('btnSvgCut',async()=>{
 async function loadPiece(){
   try{const j=await api('pieces');
     if(j&&j.pieces&&j.pieces.length){
-      pieces=j.pieces;actIdx=0;piece=pieces[0];
+      pieces=j.pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
+        shape:q.shape||'rect',r:q.r||0}));actIdx=0;piece=pieces[0];
       if(j.imgCopies&&j.imgCopies.length){
         imgCopies=j.imgCopies.map(c=>({x:c.x,y:c.y}));
         imgSel=0;syncImgInputs();}
@@ -3442,7 +3715,8 @@ async function loadPiece(){
   }catch(e){}
   try{const j=await api('piece');
     if(j&&j.x!=null&&j.w!=null){
-      pieces=[{x:j.x,y:j.y,w:j.w,h:j.h}];actIdx=0;piece=pieces[0];
+      pieces=[{x:j.x,y:j.y,w:j.w,h:j.h,shape:j.shape||'rect',
+        r:j.r||0}];actIdx=0;piece=pieces[0];
       syncPieceInputs();drawGrid();}
   }catch(e){}
 }
@@ -3975,6 +4249,13 @@ class Handler(BaseHTTPRequestHandler):
                     "y": float(payload.get("y", 0)),
                     "w": max(1.0, float(payload.get("w", 10))),
                     "h": max(1.0, float(payload.get("h", 10))),
+                    "shape": (payload.get("shape")
+                              if payload.get("shape")
+                              in ("rect", "circle", "ellipse", "rrect")
+                              else "rect"),
+                    "r": max(0.0, min(float(payload.get("r") or 0),
+                                      min(float(payload.get("w", 10)),
+                                          float(payload.get("h", 10))) / 2)),
                 }
                 if piece["w"] > 0 and ws.get("x_max"):
                     piece["w"] = min(piece["w"], float(ws["x_max"]))
@@ -3986,10 +4267,18 @@ class Handler(BaseHTTPRequestHandler):
                 items = []
                 for it in (payload.get("pieces") or [])[:50]:
                     try:
-                        items.append({"x": float(it.get("x", 0)),
-                                      "y": float(it.get("y", 0)),
-                                      "w": max(1.0, float(it.get("w", 10))),
-                                      "h": max(1.0, float(it.get("h", 10)))})
+                        w = max(1.0, float(it.get("w", 10)))
+                        h = max(1.0, float(it.get("h", 10)))
+                        sh = it.get("shape")
+                        if sh not in ("rect", "circle", "ellipse", "rrect"):
+                            sh = "rect"
+                        items.append({
+                            "x": float(it.get("x", 0)),
+                            "y": float(it.get("y", 0)),
+                            "w": w, "h": h, "shape": sh,
+                            "r": (max(0.0, min(float(it.get("r") or 0),
+                                               min(w, h) / 2.0))
+                                  if sh == "rrect" else 0.0)})
                     except (TypeError, ValueError, AttributeError):
                         pass
                 icopies = []
@@ -4089,6 +4378,35 @@ class Handler(BaseHTTPRequestHandler):
                     GRBL.start_job(txt)
                     self._send({"ok": True, "lines": n,
                                 "est_minutes": round(est, 1)})
+            elif path == "/api/piece/cut":
+                pc_in = payload.get("piece") or {}
+                txt, n, est = build_piece_outline_gcode(
+                    pc_in,
+                    power_pct=float(payload.get("power", 80.0)),
+                    feed=float(payload.get("feed", 300.0)),
+                    passes=int(payload.get("passes", 1)))
+                if payload.get("preview"):
+                    self._send({"ok": True, "lines": n,
+                                "est_minutes": round(est, 1),
+                                "gcode": txt})
+                    return
+                if not GRBL.connected:
+                    raise RuntimeError("not connected")
+                bo = GRBL.board_origin or GRBL.work_origin
+                if not bo:
+                    raise RuntimeError("set home first "
+                                       "(Manual control → Set home here)")
+                # Same origin logic as the image etch: with a piece
+                # offset active, work (0,0) is already the piece corner;
+                # otherwise anchor at board home.
+                if not GRBL.piece_offset:
+                    GRBL.command("G90")
+                    GRBL.command(f"G10 L2 P1 X{bo[0]:.3f} Y{bo[1]:.3f}")
+                    GRBL.work_origin = [bo[0], bo[1], 0.0]
+                GRBL.last_error = ""
+                GRBL.start_job(txt)
+                self._send({"ok": True, "lines": n,
+                            "est_minutes": round(est, 1)})
             elif path in ("/api/image/gcode", "/api/image/etch"):
                 params = {
                     "name": payload.get("name", ""),
@@ -4109,6 +4427,20 @@ class Handler(BaseHTTPRequestHandler):
                     "bg_tol": float(payload.get("bg_tol", 25.0)),
                     "mask_b64": payload.get("mask") or None,
                 }
+                # Optional piece-shape clip: rows are cut off at the
+                # workpiece outline. Batch mode clips against the active
+                # piece and shifts the geometry for the other copies,
+                # which is exact while the pieces share a shape size.
+                cl = payload.get("clip")
+                if isinstance(cl, dict):
+                    params["clip"] = {
+                        "shape": cl.get("shape") or "rect",
+                        "x": float(cl.get("x", 0)),
+                        "y": float(cl.get("y", 0)),
+                        "w": max(0.0, float(cl.get("w", 0))),
+                        "h": max(0.0, float(cl.get("h", 0))),
+                        "r": max(0.0, float(cl.get("r") or 0)),
+                    }
                 txt, n, est, stats = build_image_gcode(**params)
                 # Batch mode: repeat the same etch on every piece. The
                 # base text carries the placement for the active piece;
