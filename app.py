@@ -1521,7 +1521,7 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
       <span class="pos" id="matReadout">no material selected</span>
     </div>
     <div class="grp" id="matEditor" style="display:none">
-      <div class="grp-t">Custom material</div>
+      <div class="grp-t" id="matEditorTitle">Material settings</div>
       <div class="row">
         <label>Name <input type="text" id="matName" style="width:130px"
         placeholder="e.g. my oak coaster"></label>
@@ -1533,6 +1533,8 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
         value="" placeholder="opt"> mm/min</label>
         <label>Step <input type="number" id="matStep" min="0.05" max="1"
         step="0.05" value="0.25"> mm</label>
+        <label>Note <input type="text" id="matNote" style="width:180px"
+        placeholder="optional"></label>
         <button id="matSave" type="button">Save material</button>
         <button id="matDelete" type="button" style="display:none">Delete</button>
         <span class="pos" id="matInfo"></span>
@@ -1543,7 +1545,10 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     <div class="pos" style="margin-top:8px">One material list for every
     job. Picking one here preloads power, feed and detail for image
     etching, and power (plus cut feed when the material has one) for the
-    SVG cut. <b>Balsa (cut)</b> is set up for slide-together figures:
+    SVG cut. Select a material to view and edit its settings — changes
+    apply to the next job immediately. Built-in materials are never
+    overwritten: tweaking one and saving creates a new custom material.
+    <b>Balsa (cut)</b> is set up for slide-together figures:
     one slow hot pass.</div>
     </details>
   </div>
@@ -3153,43 +3158,83 @@ function matFill(){
 async function matLoad(){
   try{matList=await api('materials');matFill();}catch(e){}
 }
+function matEditorLoad(m,mode){
+  // mode: 'new' | 'builtin' | 'custom'
+  const ed=$('matEditor');
+  ed.style.display='';
+  $('matEditorTitle').textContent=
+    mode==='new'?'New custom material':
+    mode==='builtin'?
+    'Material settings (built-in original — saving creates a new material)':
+    'Custom material';
+  $('matName').value=mode==='new'?'':(m?m.name:'');
+  $('matPower').value=String(m?m.power:50);
+  $('matFeed').value=String(m?m.feed:1500);
+  $('matStep').value=String(m?m.step:0.25);
+  $('matCutFeed').value=m&&m.cut_feed?String(m.cut_feed):'';
+  $('matNote').value=m&&m.note?m.note:'';
+  $('matDelete').style.display=mode==='custom'?'':'none';
+  $('matSave').textContent=mode==='custom'?'Save':'Save as new material';
+  $('matInfo').textContent=
+    mode==='builtin'?'built-in: the original stays untouched':'';
+}
 $('imgMaterial').onchange=()=>{
-  const v=$('imgMaterial').value;const ed=$('matEditor');
-  if(!v){ed.style.display='none';matApply(null);return;}
-  if(v==='custom-new'){
-    ed.style.display='';$('matName').value='';
-    $('matPower').value='50';$('matFeed').value='1500';
-    $('matStep').value='0.25';$('matCutFeed').value='';
-    $('matDelete').style.display='none';
-    $('matInfo').textContent='';
-    return;
-  }
+  const v=$('imgMaterial').value;
+  if(!v){$('matEditor').style.display='none';matApply(null);return;}
+  if(v==='custom-new'){matEditorLoad(null,'new');return;}
   const m=matFind(v);
-  if(v.indexOf('c:')===0&&m){
-    ed.style.display='';
-    $('matName').value=m.name;$('matPower').value=String(m.power);
-    $('matFeed').value=String(m.feed);$('matStep').value=String(m.step);
-    $('matCutFeed').value=m.cut_feed?String(m.cut_feed):'';
-    $('matDelete').style.display='';
-    $('matInfo').textContent=m.note||'';
-  }else ed.style.display='none';
+  if(!m){$('matEditor').style.display='none';matApply(null);return;}
+  matEditorLoad(m,v.indexOf('b:')===0?'builtin':'custom');
   matApply(m);
 };
+// Live-apply editor tweaks to the etch/cut inputs so the next job uses
+// whatever the user currently sees, without needing to press Save.
+function matEditorApply(){
+  const v=$('imgMaterial').value;
+  if(!v||v==='custom-new')return;
+  const p=parseFloat($('matPower').value);
+  const f=parseFloat($('matFeed').value);
+  const st=parseFloat($('matStep').value);
+  const cf=parseFloat($('matCutFeed').value);
+  if(p>0)$('imgPower').value=String(p);
+  if(f>0)$('imgFeed').value=String(f);
+  if(st>0){
+    const sel=$('imgStep');const sv=String(st);let have=false;
+    for(const o of (sel.options||[]))if(o.value===sv)have=true;
+    if(!have){const o=document.createElement('option');o.value=sv;
+      o.textContent=sv+' mm';sel.appendChild(o);}
+    sel.value=sv;
+  }
+  if(p>0)$('svgPower').value=String(p);
+  if(cf>0)$('svgFeed').value=String(cf);
+  updateImgEst();
+}
+['matPower','matFeed','matStep','matCutFeed'].forEach(id=>{
+  const el=$(id);
+  if(el&&el.addEventListener)el.addEventListener('input',matEditorApply);
+});
 on('matSave',async()=>{
   const mat={name:$('matName').value.trim(),
     power:parseFloat($('matPower').value)||50,
     feed:parseFloat($('matFeed').value)||1500,
-    step:parseFloat($('matStep').value)||0.25};
+    step:parseFloat($('matStep').value)||0.25,
+    note:$('matNote').value.trim()};
   const cf=parseFloat($('matCutFeed').value);
   if(cf>0)mat.cut_feed=cf;
   if(!mat.name){$('matInfo').textContent='give it a name first';return;}
+  const cur=$('imgMaterial').value;
+  const wasBuiltin=cur.indexOf('b:')===0;
   try{await api('materials',{action:'save',mat:mat});
     await matLoad();
     const sel=$('imgMaterial');
     for(const o of (sel.options||[]))
       if(o.value==='c:'+mat.name)sel.value=o.value;
-    $('matEditor').style.display='none';
-    log('material saved: '+mat.name);
+    const saved=matFind('c:'+mat.name);
+    matEditorLoad(saved,'custom');
+    matApply(saved);
+    log(wasBuiltin?
+      'saved as new material: '+mat.name+' (built-in kept)':
+      'material saved: '+mat.name);
   }catch(e){$('matInfo').textContent='save failed: '+e.message;}
 });
 on('matDelete',async()=>{
