@@ -1,0 +1,18 @@
+# virtualenv (recreated by install.sh)
+bin/
+lib/
+lib64
+include/
+pyvenv.cfg
+.venv/
+
+# python
+__pycache__/
+*.pyc
+
+# runtime data (created automatically on first run)
+app.log
+uploads/
+piece.json
+settings.json
+workspace.json

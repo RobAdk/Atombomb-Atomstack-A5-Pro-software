@@ -1,0 +1,12 @@
+[Unit]
+Description=Atomstack A5 Pro laser controller (port 8765)
+
+[Service]
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/bin/python __DIR__/app.py
+Restart=always
+RestartSec=3
+
+[Install]
+# start when you log in
+WantedBy=default.target
