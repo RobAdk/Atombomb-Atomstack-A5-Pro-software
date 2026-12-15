@@ -590,36 +590,81 @@ def build_grid_gcode(ws, spacing=10.0, power_pct=20.0, feed=1500.0,
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
 
-# Material presets for 5W diode engravers (Atomstack A5 Pro class).
-# Starting points compiled from community settings charts
-# (bonnycreations.com A5 Pro tables, lumenlaser.app 5W chart); the
-# user can create custom materials in the UI, saved to settings.json.
-# power = percent of max, feed = mm/min, step = line interval in mm.
+# Material presets for the Atomstack A5 Pro (5W diode).
+# Each material carries separate per-job-type settings:
+#   etch = {power %, feed mm/min, step mm}  -> image-etch inputs
+#   cut  = {power %, feed mm/min, passes}   -> SVG-cut inputs (or None)
+# Values compiled Oct/Nov 2026 from community charts — the bonnycreations
+# .com A5 Pro tables (community-tested / verified where noted) and the
+# lumenlaser.app 5W guide. The user can create custom materials in the
+# UI, saved to settings.json.
 SEED_MATERIALS = [
-    {"name": "Wood (hard/birch)", "power": 40, "feed": 1500, "step": 0.25,
-     "note": "40% / 1500 mm/min single pass — lumen 5W chart"},
-    {"name": "Bamboo", "power": 40, "feed": 2000, "step": 0.25,
-     "note": "45% / 4000 mm/min verified — bonny A5 Pro"},
-    {"name": "MDF", "power": 35, "feed": 1800, "step": 0.25,
-     "note": "35% / 1800 mm/min — lumen 5W chart"},
-    {"name": "Cork", "power": 35, "feed": 1200, "step": 0.25,
-     "note": "soft, scorches easily — start light"},
-    {"name": "Leather", "power": 50, "feed": 2500, "step": 0.15,
-     "note": "50% / 2500 mm/min verified — bonny A5 Pro"},
-    {"name": "Canvas", "power": 30, "feed": 1500, "step": 0.25,
-     "note": "fabric: low power to avoid burn-through"},
-    {"name": "Paper / cardstock", "power": 25, "feed": 2000, "step": 0.15,
-     "note": "very light; fine step keeps type crisp"},
-    {"name": "Acrylic (cast, coloured)", "power": 30, "feed": 2000,
-     "step": 0.25, "note": "30% / 2000 mm/min — bonny A5 Pro"},
-    {"name": "Slate / stone", "power": 70, "feed": 800, "step": 0.15,
-     "note": "slow + hot; frosted mark, no fumes concern"},
-    {"name": "Anodised aluminium", "power": 70, "feed": 600, "step": 0.15,
-     "note": "70% / 600 mm/min — lumen 5W chart"},
-    {"name": "Balsa (cut)", "power": 100, "feed": 300, "step": 0.25,
-     "cut_feed": 90,
-     "note": "3 mm sheet: one slow hot pass 60–120 mm/min; kerf ≈0.15 mm"},
+    {"name": "Wood (hard/birch)",
+     "etch": {"power": 45, "feed": 2500, "step": 0.25},
+     "cut": {"power": 100, "feed": 160, "passes": 2},
+     "note": "etch 45%/2500 — bonny A5 Pro · cut 3mm basswood ×2 verified"},
+    {"name": "Bamboo",
+     "etch": {"power": 45, "feed": 2000, "step": 0.25},
+     "cut": {"power": 100, "feed": 300, "passes": 4},
+     "note": "etch community-tested · cut 5W-converted estimate, use air"},
+    {"name": "MDF",
+     "etch": {"power": 40, "feed": 2000, "step": 0.25},
+     "cut": {"power": 100, "feed": 90, "passes": 2},
+     "note": "dusty + smoky; test on scrap · cut estimate for 3mm, no air"},
+    {"name": "Cork",
+     "etch": {"power": 30, "feed": 3000, "step": 0.25},
+     "cut": {"power": 100, "feed": 800, "passes": 2},
+     "note": "etch verified — low power stops burning · cut ×2, no air"},
+    {"name": "Leather",
+     "etch": {"power": 50, "feed": 2500, "step": 0.15},
+     "cut": {"power": 80, "feed": 700, "passes": 2},
+     "note": "etch verified; keep ≤50% (beam can cut thin leather) · cut w/air"},
+    {"name": "Canvas",
+     "etch": {"power": 30, "feed": 1500, "step": 0.25},
+     "cut": {"power": 100, "feed": 400, "passes": 2},
+     "note": "fabric: low power to avoid burn-through · cut estimate, pin flat"},
+    {"name": "Paper / cardstock",
+     "etch": {"power": 20, "feed": 4000, "step": 0.15},
+     "cut": {"power": 25, "feed": 6000, "passes": 1},
+     "note": "very light; fine step keeps type crisp · cardstock cut verified"},
+    {"name": "Acrylic (cast, coloured)",
+     "etch": {"power": 30, "feed": 2000, "step": 0.25},
+     "cut": {"power": 100, "feed": 200, "passes": 4},
+     "note": "etch verified · cut: dark/coloured cast only, clear won't cut"},
+    {"name": "Slate / stone",
+     "etch": {"power": 60, "feed": 6000, "step": 0.15},
+     "cut": None,
+     "note": "verified Oct 2026 — engraves white; invert image · mark only"},
+    {"name": "Anodised aluminium",
+     "etch": {"power": 80, "feed": 1500, "step": 0.1},
+     "cut": None,
+     "note": "verified — strips anodising to bright metal · mark only"},
+    {"name": "Balsa",
+     "etch": {"power": 27, "feed": 2000, "step": 0.25},
+     "cut": {"power": 70, "feed": 300, "passes": 2},
+     "note": "cut verified for 2mm sheet · kerf ≈0.15 mm, pin down"},
 ]
+
+
+def _norm_mat(m):
+    """Upgrade an older flat custom material {power, feed, step, cut_feed}
+    to the etch/cut shape the built-in presets use."""
+    if isinstance(m, dict) and "etch" not in m and "power" in m:
+        cut = None
+        if m.get("cut_feed") not in (None, ""):
+            try:
+                cut = {"power": float(m.get("power", 50)),
+                       "feed": float(m["cut_feed"]), "passes": 1}
+            except (TypeError, ValueError):
+                cut = None
+        return {"name": m.get("name", ""), "note": m.get("note", ""),
+                "etch": {"power": m.get("power", 50),
+                         "feed": m.get("feed", 1500),
+                         "step": m.get("step", 0.25)},
+                "cut": cut}
+    return m
+
+
 IMAGE_MAX_BYTES = 30 * 1024 * 1024
 
 
@@ -1525,16 +1570,26 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
       <div class="row">
         <label>Name <input type="text" id="matName" style="width:130px"
         placeholder="e.g. my oak coaster"></label>
+        <label>Note <input type="text" id="matNote" style="width:240px"
+        placeholder="optional"></label>
+      </div>
+      <div class="row"><b style="font-size:12px">Image&nbsp;etch</b>
         <label>Power <input type="number" id="matPower" min="5" max="100"
         value="50"> %</label>
         <label>Feed <input type="number" id="matFeed" min="1"
         value="1500"> mm/min</label>
-        <label>Cut feed <input type="number" id="matCutFeed" min="1"
-        value="" placeholder="opt"> mm/min</label>
         <label>Step <input type="number" id="matStep" min="0.05" max="1"
         step="0.05" value="0.25"> mm</label>
-        <label>Note <input type="text" id="matNote" style="width:180px"
-        placeholder="optional"></label>
+      </div>
+      <div class="row"><b style="font-size:12px">SVG&nbsp;cut</b>
+        <label>Power <input type="number" id="matCutPower" min="5" max="100"
+        value="" placeholder="opt"> %</label>
+        <label>Feed <input type="number" id="matCutFeed" min="1"
+        value="" placeholder="opt"> mm/min</label>
+        <label>Passes <input type="number" id="matCutPasses" min="1" max="20"
+        value="" placeholder="opt"> ×</label>
+      </div>
+      <div class="row">
         <button id="matSave" type="button">Save material</button>
         <button id="matDelete" type="button" style="display:none">Delete</button>
         <span class="pos" id="matInfo"></span>
@@ -1542,14 +1597,16 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     </div>
     <details style="margin-top:12px">
     <summary>What materials do</summary>
-    <div class="pos" style="margin-top:8px">One material list for every
-    job. Picking one here preloads power, feed and detail for image
-    etching, and power (plus cut feed when the material has one) for the
-    SVG cut. Select a material to view and edit its settings — changes
-    apply to the next job immediately. Built-in materials are never
-    overwritten: tweaking one and saving creates a new custom material.
-    <b>Balsa (cut)</b> is set up for slide-together figures:
-    one slow hot pass.</div>
+    <div class="pos" style="margin-top:8px">Each material carries
+    separate <b>Image etch</b> settings (power, feed, line step) and
+    <b>SVG cut</b> settings (power, feed, passes) — the same material
+    etches and cuts at very different settings. Picking a material
+    preloads both; the editable fields apply to the next job
+    immediately. G-code jobs use the speeds and powers written in the
+    file itself. Built-in materials are never overwritten: tweaking one
+    and saving creates a new custom material. Values compiled Oct 2026
+    from community charts (bonnycreations.com A5 Pro, lumenlaser.app 5W)
+    — always test on scrap first.</div>
     </details>
   </div>
 
@@ -3124,19 +3181,25 @@ function matFind(val){
 }
 function matApply(m){
   if(!m){$('matReadout').textContent='no material selected';return;}
-  $('matReadout').textContent=m.name+' — '+m.power+' % / '+m.feed+
-    ' mm/min / step '+m.step+(m.note?' — '+m.note:'');
-  $('imgPower').value=String(m.power);
-  $('imgFeed').value=String(m.feed);
-  const st=String(m.step);const sel=$('imgStep');
+  const e=m.etch||{},c=m.cut||null;
+  $('matReadout').textContent=m.name+' — etch '+(e.power!=null?e.power:'?')+
+    ' % / '+(e.feed!=null?e.feed:'?')+' mm/min / step '+
+    (e.step!=null?e.step:'?')+(c?' · cut '+c.power+' % / '+c.feed+
+    ' mm/min ×'+(c.passes||1):' · mark only')+(m.note?' — '+m.note:'');
+  $('imgPower').value=String(e.power!=null?e.power:85);
+  $('imgFeed').value=String(e.feed!=null?e.feed:1500);
+  const st=String(e.step!=null?e.step:0.25);const sel=$('imgStep');
   let have=false;
   for(const o of (sel.options||[]))if(o.value===st)have=true;
   if(!have){const o=document.createElement('option');o.value=st;
     o.textContent=st+' mm';sel.appendChild(o);}
   sel.value=st;
-  // global defaults for the vector cut as well
-  $('svgPower').value=String(m.power);
-  if(m.cut_feed)$('svgFeed').value=String(m.cut_feed);
+  // the material's cut settings preload the vector cut controls too
+  if(c){
+    $('svgPower').value=String(c.power);
+    $('svgFeed').value=String(c.feed);
+    $('svgPasses').value=String(c.passes||1);
+  }
   $('matInfo').textContent=m.note||'';
   drawImgPreview();updateImgEst();
   if(imgName)refreshImgPreview();
@@ -3167,11 +3230,14 @@ function matEditorLoad(m,mode){
     mode==='builtin'?
     'Material settings (built-in original — saving creates a new material)':
     'Custom material';
+  const e=(m&&m.etch)||null,c=(m&&m.cut)||null;
   $('matName').value=mode==='new'?'':(m?m.name:'');
-  $('matPower').value=String(m?m.power:50);
-  $('matFeed').value=String(m?m.feed:1500);
-  $('matStep').value=String(m?m.step:0.25);
-  $('matCutFeed').value=m&&m.cut_feed?String(m.cut_feed):'';
+  $('matPower').value=String(e?e.power:50);
+  $('matFeed').value=String(e?e.feed:1500);
+  $('matStep').value=String(e?e.step:0.25);
+  $('matCutPower').value=c?String(c.power):(mode==='new'?'80':'');
+  $('matCutFeed').value=c?String(c.feed):(mode==='new'?'300':'');
+  $('matCutPasses').value=c?String(c.passes||1):(mode==='new'?'2':'');
   $('matNote').value=m&&m.note?m.note:'';
   $('matDelete').style.display=mode==='custom'?'':'none';
   $('matSave').textContent=mode==='custom'?'Save':'Save as new material';
@@ -3195,7 +3261,6 @@ function matEditorApply(){
   const p=parseFloat($('matPower').value);
   const f=parseFloat($('matFeed').value);
   const st=parseFloat($('matStep').value);
-  const cf=parseFloat($('matCutFeed').value);
   if(p>0)$('imgPower').value=String(p);
   if(f>0)$('imgFeed').value=String(f);
   if(st>0){
@@ -3205,22 +3270,29 @@ function matEditorApply(){
       o.textContent=sv+' mm';sel.appendChild(o);}
     sel.value=sv;
   }
-  if(p>0)$('svgPower').value=String(p);
+  const cp=parseFloat($('matCutPower').value);
+  const cf=parseFloat($('matCutFeed').value);
+  const cx=parseInt($('matCutPasses').value,10);
+  if(cp>0)$('svgPower').value=String(cp);
   if(cf>0)$('svgFeed').value=String(cf);
+  if(cx>0)$('svgPasses').value=String(cx);
   updateImgEst();
 }
-['matPower','matFeed','matStep','matCutFeed'].forEach(id=>{
+['matPower','matFeed','matStep','matCutPower','matCutFeed',
+ 'matCutPasses'].forEach(id=>{
   const el=$(id);
   if(el&&el.addEventListener)el.addEventListener('input',matEditorApply);
 });
 on('matSave',async()=>{
   const mat={name:$('matName').value.trim(),
-    power:parseFloat($('matPower').value)||50,
-    feed:parseFloat($('matFeed').value)||1500,
-    step:parseFloat($('matStep').value)||0.25,
-    note:$('matNote').value.trim()};
+    note:$('matNote').value.trim(),
+    etch:{power:parseFloat($('matPower').value)||50,
+      feed:parseFloat($('matFeed').value)||1500,
+      step:parseFloat($('matStep').value)||0.25}};
+  const cp=parseFloat($('matCutPower').value);
   const cf=parseFloat($('matCutFeed').value);
-  if(cf>0)mat.cut_feed=cf;
+  const cx=parseInt($('matCutPasses').value,10);
+  if(cp>0&&cf>0)mat.cut={power:cp,feed:cf,passes:cx>0?cx:1};
   if(!mat.name){$('matInfo').textContent='give it a name first';return;}
   const cur=$('imgMaterial').value;
   const wasBuiltin=cur.indexOf('b:')===0;
@@ -3697,7 +3769,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(load_settings())
         elif self.path == "/api/materials":
             self._send({"builtin": SEED_MATERIALS,
-                        "custom": load_settings().get("materials", [])})
+                        "custom": [_norm_mat(x) for x in
+                                   load_settings().get("materials", [])]})
         else:
             self._send({"error": "not found"}, 404)
 
@@ -3809,15 +3882,26 @@ class Handler(BaseHTTPRequestHandler):
                     name = str(m.get("name", "")).strip()
                     if not name:
                         raise ValueError("material needs a name")
-                    mat = {"name": name[:60],
-                           "power": max(5.0, min(100.0,
-                                                 float(m.get("power", 50)))),
-                           "feed": max(1.0, float(m.get("feed", 1500))),
-                           "step": max(0.05, min(1.0,
-                                                 float(m.get("step", 0.25)))),
+                    etch_in = m.get("etch") or {}
+                    if not etch_in and "power" in m:
+                        etch_in = m          # legacy flat shape
+                    etch = {"power": max(5.0, min(100.0,
+                                                  float(etch_in.get("power", 50)))),
+                            "feed": max(1.0, float(etch_in.get("feed", 1500))),
+                            "step": max(0.05, min(1.0,
+                                                  float(etch_in.get("step", 0.25))))}
+                    mat = {"name": name[:60], "etch": etch,
                            "note": str(m.get("note", ""))[:120]}
-                    if m.get("cut_feed") not in (None, ""):
-                        mat["cut_feed"] = max(1.0, float(m["cut_feed"]))
+                    cut_in = m.get("cut")
+                    if cut_in is None and m.get("cut_feed") not in (None, ""):
+                        cut_in = {"power": etch["power"],
+                                  "feed": m["cut_feed"], "passes": 1}
+                    if isinstance(cut_in, dict) and cut_in.get("feed"):
+                        mat["cut"] = {
+                            "power": max(5.0, min(100.0,
+                                                  float(cut_in.get("power", 80)))),
+                            "feed": max(1.0, float(cut_in["feed"])),
+                            "passes": max(1, min(20, int(cut_in.get("passes", 1))))}
                     mats = [x for x in mats if x.get("name") != name]
                     mats.append(mat)
                 elif action == "delete":
