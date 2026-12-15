@@ -92,6 +92,9 @@ class Grbl:
             self.ser = serial.Serial(port, baud, timeout=1)
             time.sleep(2.0)            # GRBL resets on open
             self.ser.reset_input_buffer()
+            self.send_raw("\x18")      # soft reset: drop a job stuck in HOLD
+            time.sleep(0.3)
+            self.ser.reset_input_buffer()
             self.send_raw("$X\r\n")    # clear alarm state if homing enabled
             time.sleep(0.3)
             self.ser.reset_input_buffer()
@@ -117,27 +120,58 @@ class Grbl:
     def connected(self):
         return self.ser is not None and self.ser.is_open
 
-    def try_reconnect(self):
-        """Re-open the last known port after a serial glitch (USB I/O error).
+    def _port_is_grbl(self, port):
+        """True if a GRBL board actually answers on this port.
 
-        Never reconnects while a job is streaming to the board.
-        Returns True if a reconnection happened.
+        Machines can expose other serial devices (temperature
+        controllers, bluetooth adapters); opening one of those
+        "succeeds" but never replies, so existence is not enough.
+        """
+        try:
+            ser = serial.Serial(port, DEFAULT_BAUD, timeout=0.5)
+        except Exception:
+            return False
+        try:
+            time.sleep(0.4)
+            ser.reset_input_buffer()
+            ser.write(b"?\n")
+            ser.flush()
+            time.sleep(0.4)
+            return b"<" in ser.read(512)
+        except Exception:
+            return False
+        finally:
+            try:
+                ser.close()
+            except Exception:
+                pass
+
+    def try_reconnect(self):
+        """Re-open the laser's port after a serial glitch or a reboot.
+
+        Tries the last known port first, then the usual candidates, and
+        keeps only the first one that answers like a GRBL board. Never
+        reconnects while a job is streaming. Returns True on success.
         """
         if self.connected or self.job_running:
             return False
-        port = self.last_port
-        if port is None or not os.path.exists(port):
-            for cand in ("/dev/ttyUSB0", "/dev/ttyACM0"):
-                if os.path.exists(cand):
-                    port = cand
-                    break
-        if not port:
-            return False
-        try:
-            self.connect(port)
-            return True
-        except Exception:
-            return False
+        cands = []
+        if self.last_port:
+            cands.append(self.last_port)
+        for cand in ("/dev/ttyUSB0", "/dev/ttyACM0"):
+            if cand not in cands:
+                cands.append(cand)
+        for port in cands:
+            if not os.path.exists(port):
+                continue
+            if not self._port_is_grbl(port):
+                continue
+            try:
+                self.connect(port)
+                return True
+            except Exception:
+                continue
+        return False
 
     def dump_settings(self):
         """Read all board settings via $$ into a {"$n": "v"} dict."""
@@ -4564,8 +4598,28 @@ def main():
         if re.match(r"/dev/(tty(ACM|USB)|ttyAMA)\d*", p.device):
             print(f"  {p.device}  {p.description}")
     # Auto-connect at startup so restarts recover without manual clicks.
-    if GRBL.try_reconnect():
-        print(f"Connected to {GRBL.last_port}")
+    # USB enumeration can lag behind boot, so retry in the background
+    # instead of blocking the HTTP server on a single attempt.
+    def _refresh_board_settings():
+        if not GRBL.connected:
+            return
+        try:
+            dump = GRBL.dump_settings()
+            if dump:
+                update_settings(grbl=dump,
+                                grbl_saved_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+                print(f"Board settings backup refreshed ({len(dump)} settings)")
+        except Exception as e:
+            print(f"Could not refresh board settings backup: {e}")
+
+    def _autoconnect():
+        for _ in range(12):
+            if GRBL.try_reconnect():
+                print(f"Connected to {GRBL.last_port}")
+                _refresh_board_settings()
+                return
+            time.sleep(2.5)
+    threading.Thread(target=_autoconnect, daemon=True).start()
     # Restore remembered origins/offsets/prefs, and refresh the board
     # settings ($$) backup whenever the machine is reachable.
     saved = load_settings()
@@ -4575,15 +4629,7 @@ def main():
         GRBL.board_origin = saved["board_origin"]
     if saved.get("piece_offset"):
         GRBL.piece_offset = saved["piece_offset"]
-    if GRBL.connected:
-        try:
-            dump = GRBL.dump_settings()
-            if dump:
-                update_settings(grbl=dump,
-                                grbl_saved_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-                print(f"Board settings backup refreshed ({len(dump)} settings)")
-        except Exception as e:
-            print(f"Could not refresh board settings backup: {e}")
+    _refresh_board_settings()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
