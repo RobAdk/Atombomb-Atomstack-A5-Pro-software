@@ -1917,6 +1917,8 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
 </header>
 <main>
   <nav class="rail">
+    <button class="tabbtn railbtn" data-tab="materials"
+    title="Material library for etch and cut"><span class="ric">M</span>Materials</button>
     <button class="tabbtn railbtn active" data-tab="design"
     title="Canvas, pieces and position"><span class="ric">&#9638;</span>Design</button>
     <button class="tabbtn railbtn" data-tab="jobs"
@@ -1925,8 +1927,6 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     title="Jog, home, unlock"><span class="ric">&#10022;</span>Machine</button>
     <button class="tabbtn railbtn" data-tab="text"
     title="Engrave or cut text"><span class="ric">A</span>Text</button>
-    <button class="tabbtn railbtn" data-tab="materials"
-    title="Material library for etch and cut"><span class="ric">M</span>Materials</button>
     <button class="tabbtn railbtn" data-tab="setup"
     title="Grid, workspace, backup"><span class="ric">&#9881;</span>Setup</button>
   </nav>
