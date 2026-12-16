@@ -1923,10 +1923,12 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     title="G-code, image etching and SVG cut"><span class="ric">&#9654;</span>Jobs</button>
     <button class="tabbtn railbtn" data-tab="machine"
     title="Jog, home, unlock"><span class="ric">&#10022;</span>Machine</button>
-    <button class="tabbtn railbtn" data-tab="setup"
-    title="Grid, workspace, backup"><span class="ric">&#9881;</span>Setup</button>
     <button class="tabbtn railbtn" data-tab="text"
     title="Engrave or cut text"><span class="ric">A</span>Text</button>
+    <button class="tabbtn railbtn" data-tab="materials"
+    title="Material library for etch and cut"><span class="ric">M</span>Materials</button>
+    <button class="tabbtn railbtn" data-tab="setup"
+    title="Grid, workspace, backup"><span class="ric">&#9881;</span>Setup</button>
   </nav>
   <div class="pages">
   <div id="tab-design" class="tabpage">
@@ -1973,58 +1975,6 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
       <div class="pos">Machine: <span id="mpos">-</span><br>
       Work: <span id="wpos">-</span></div>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>Material</h2>
-    <div class="row">
-      <label>Material <select id="imgMaterial" style="width:220px"
-      title="global: preloads power, feed and detail for image etching and SVG cut"></select></label>
-      <span class="pos" id="matReadout">no material selected</span>
-    </div>
-    <div class="grp" id="matEditor" style="display:none">
-      <div class="grp-t" id="matEditorTitle">Material settings</div>
-      <div class="row">
-        <label>Name <input type="text" id="matName" style="width:130px"
-        placeholder="e.g. my oak coaster"></label>
-        <label>Note <input type="text" id="matNote" style="width:240px"
-        placeholder="optional"></label>
-      </div>
-      <div class="row"><b style="font-size:12px">Image&nbsp;etch</b>
-        <label>Power <input type="number" id="matPower" min="5" max="100"
-        value="50"> %</label>
-        <label>Feed <input type="number" id="matFeed" min="1"
-        value="1500"> mm/min</label>
-        <label>Step <input type="number" id="matStep" min="0.05" max="1"
-        step="0.05" value="0.25"> mm</label>
-      </div>
-      <div class="row"><b style="font-size:12px">SVG&nbsp;cut</b>
-        <label>Power <input type="number" id="matCutPower" min="5" max="100"
-        value="" placeholder="opt"> %</label>
-        <label>Feed <input type="number" id="matCutFeed" min="1"
-        value="" placeholder="opt"> mm/min</label>
-        <label>Passes <input type="number" id="matCutPasses" min="1" max="20"
-        value="" placeholder="opt"> ×</label>
-      </div>
-      <div class="row">
-        <button id="matSave" type="button">Save material</button>
-        <button id="matDelete" type="button" style="display:none">Delete</button>
-        <span class="pos" id="matInfo"></span>
-      </div>
-    </div>
-    <details style="margin-top:12px">
-    <summary>What materials do</summary>
-    <div class="pos" style="margin-top:8px">Each material carries
-    separate <b>Image etch</b> settings (power, feed, line step) and
-    <b>SVG cut</b> settings (power, feed, passes) — the same material
-    etches and cuts at very different settings. Picking a material
-    preloads both; the editable fields apply to the next job
-    immediately. G-code jobs use the speeds and powers written in the
-    file itself. Built-in materials are never overwritten: tweaking one
-    and saving creates a new custom material. Values compiled Oct 2026
-    from community charts (bonnycreations.com A5 Pro, lumenlaser.app 5W)
-    — always test on scrap first.</div>
-    </details>
   </div>
 
   <div class="card">
@@ -2319,6 +2269,61 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
   </div>
 
   </div><!-- /tab-machine -->
+
+  <div id="tab-materials" class="tabpage" style="display:none">
+  <div class="card">
+    <h2>Material</h2>
+    <div class="row">
+      <label>Material <select id="imgMaterial" style="width:220px"
+      title="global: preloads power, feed and detail for image etching and SVG cut"></select></label>
+      <span class="pos" id="matReadout">no material selected</span>
+    </div>
+    <div class="grp" id="matEditor" style="display:none">
+      <div class="grp-t" id="matEditorTitle">Material settings</div>
+      <div class="row">
+        <label>Name <input type="text" id="matName" style="width:130px"
+        placeholder="e.g. my oak coaster"></label>
+        <label>Note <input type="text" id="matNote" style="width:240px"
+        placeholder="optional"></label>
+      </div>
+      <div class="row"><b style="font-size:12px">Image&nbsp;etch</b>
+        <label>Power <input type="number" id="matPower" min="5" max="100"
+        value="50"> %</label>
+        <label>Feed <input type="number" id="matFeed" min="1"
+        value="1500"> mm/min</label>
+        <label>Step <input type="number" id="matStep" min="0.05" max="1"
+        step="0.05" value="0.25"> mm</label>
+      </div>
+      <div class="row"><b style="font-size:12px">SVG&nbsp;cut</b>
+        <label>Power <input type="number" id="matCutPower" min="5" max="100"
+        value="" placeholder="opt"> %</label>
+        <label>Feed <input type="number" id="matCutFeed" min="1"
+        value="" placeholder="opt"> mm/min</label>
+        <label>Passes <input type="number" id="matCutPasses" min="1" max="20"
+        value="" placeholder="opt"> ×</label>
+      </div>
+      <div class="row">
+        <button id="matSave" type="button">Save material</button>
+        <button id="matDelete" type="button" style="display:none">Delete</button>
+        <span class="pos" id="matInfo"></span>
+      </div>
+    </div>
+    <details style="margin-top:12px">
+    <summary>What materials do</summary>
+    <div class="pos" style="margin-top:8px">Each material carries
+    separate <b>Image etch</b> settings (power, feed, line step) and
+    <b>SVG cut</b> settings (power, feed, passes) — the same material
+    etches and cuts at very different settings. Picking a material
+    preloads both; the editable fields apply to the next job
+    immediately. G-code jobs use the speeds and powers written in the
+    file itself. Built-in materials are never overwritten: tweaking one
+    and saving creates a new custom material. Values compiled Oct 2026
+    from community charts (bonnycreations.com A5 Pro, lumenlaser.app 5W)
+    — always test on scrap first.</div>
+    </details>
+  </div>
+
+  </div>
 
   <div id="tab-setup" class="tabpage" style="display:none">
   <div class="card">
@@ -4368,7 +4373,7 @@ on('btnSetupClose',setupClose);
 function showTab(name){
   document.querySelectorAll('.tabbtn').forEach(b=>
     b.classList.toggle('active',b.dataset.tab===name));
-  ['design','jobs','machine','setup','text'].forEach(n=>{
+  ['design','jobs','machine','text','materials','setup'].forEach(n=>{
     const el=$('tab-'+n);
     if(el)el.style.display=n===name?'grid':'none';});
   try{localStorage.setItem('atomstack-tab',name);}catch(e){}
@@ -4377,7 +4382,11 @@ document.querySelectorAll('.tabbtn').forEach(b=>{
   b.onclick=()=>showTab(b.dataset.tab);});
 try{const t=localStorage.getItem('atomstack-tab');
   const m={prepare:'design',settings:'machine'},n=m[t]||t;
-  if(['design','jobs','machine','setup'].indexOf(n)>=0)showTab(n);}catch(e){}
+  if(['design','jobs','machine','text','materials','setup'].indexOf(n)>=0)
+    showTab(n);}catch(e){}
+// keep Setup pinned to the bottom of the rail, whatever the markup order
+try{const sb=document.querySelector('.rail [data-tab="setup"]');
+  if(sb&&sb.parentNode)sb.parentNode.appendChild(sb);}catch(e){}
 
 // ---------- job tabs (G-code job / Image etching share one card) ----------
 function showJobTab(name){
