@@ -1505,7 +1505,8 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
                       black_pct=10.0, white_pct=100.0,
                       x_mm=0.0, y_mm=0.0,
                       bg_remove=False, bg_tol=25.0, mask_b64=None,
-                      clip=None, mirror_x=False, mirror_y=False):
+                      clip=None, mirror_x=False, mirror_y=False,
+                      rotary_axis=None):
     """G-code that raster-etches an uploaded image onto material.
 
     The image is resampled to one cell per `step` mm and burned as
@@ -1543,6 +1544,14 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
     feed = max(1.0, float(feed))
     x_mm = float(x_mm)
     y_mm = float(y_mm)
+
+    # Rotary (mug) mode: the roller kit replaces one motor port. With the
+    # rotary on X (the default) the toolpath is a normal X raster; with the
+    # rotary on Y the scan (circumferential) axis becomes Y and the other
+    # gantry axis indexes the lines on X.
+    rot_y = str(rotary_axis or "x").lower() == "y"
+    def sx(v): return f"Y{v:.3f}" if rot_y else f"X{v:.3f}"
+    def sy(v): return f"X{v:.3f}" if rot_y else f"Y{v:.3f}"
 
     # Optional piece-shape clip: burn rows are cut off at the workpiece
     # outline so etches on non-rectangular pieces stay inside their
@@ -1651,7 +1660,7 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
                     continue
             x0, x1 = (xlo, xhi) if ltr else (xhi, xlo)
             if not row_started:
-                out.append(f"G0 X{x0:.3f} Y{y:.3f}")
+                out.append(f"G0 {sx(x0)} {sy(y)}")
                 row_started = True
                 travels += 1
             else:
@@ -1659,13 +1668,13 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
                     out.append("S0")  # laser off while traveling
                     cur_s = 0
                 if abs(x0 - cur_x) > 1e-9:
-                    out.append(f"G0 X{x0:.3f}")
+                    out.append(f"G0 {sx(x0)}")
                     travels += 1
             if first_burn:
-                out.append(f"G1 X{x1:.3f} S{s} F{feed:.0f}")
+                out.append(f"G1 {sx(x1)} S{s} F{feed:.0f}")
                 first_burn = False
             else:
-                out.append(f"G1 X{x1:.3f} S{s}")
+                out.append(f"G1 {sx(x1)} S{s}")
             runs += 1
             if cr is not None:
                 # abs(): rtl (serpentine) rows burn right-to-left
@@ -2361,6 +2370,49 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     at the measured edges. Set home at the front-left corner first. Use the test
     patch to check how dark the burn is before committing to the full grid.</div>
     </details>
+  </div>
+  <div class="card">
+    <h2>Rotary attachment (mug mode)</h2>
+    <div class="grp" style="margin-top:0">
+      <div class="grp-t">Attachment</div>
+      <div class="row">
+        <label>Motor port
+        <select id="rotAxis">
+          <option value="x" selected>X axis port</option>
+          <option value="y">Y axis port</option>
+        </select></label>
+        <label>Roller dia <input type="number" id="rotRollerD" value="20"
+        min="5" step="0.5"> mm</label>
+        <label>Steps per roller rev <input type="number" id="rotStepsRev"
+        value="3200" min="1" step="1"></label>
+      </div>
+      <div class="row">
+        <label>Cup dia <input type="number" id="rotCupD" value="80" min="10"
+        step="1"> mm</label>
+        <label>Seam overlap <input type="number" id="rotOverlap" value="2"
+        min="0" step="0.5"> mm</label>
+        <label><input type="checkbox" id="rotOn"> rotary mode</label>
+        <button id="btnRotApply" class="primary">Apply to machine</button>
+        <button id="btnRotTest">Test one wrap</button>
+        <span class="pos" id="rotStatus"></span>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="grp-t">Calibration</div>
+      <div class="row">
+        <label>Etch a 50 mm line, measured:
+        <input type="number" id="rotCal" value="50" min="1" step="0.1"> mm
+        </label>
+        <button id="btnRotCal">Apply measured correction</button>
+      </div>
+      <div class="pos">Rotary mode rescales the motor port's steps/mm so one
+      step equals one step of cup surface. With rotary mode on, the image
+      width is set to the cup circumference + overlap (the unrolled wrap) and
+      the other axis indexes line by line as usual. If a wrap comes out
+      stretched or squashed, measure a 50 mm test line and enter the measured
+      length here &mdash; the steps get rescaled to match. If the object slips
+      on the rollers, add rubber bands or a weight inside the cup.</div>
+    </div>
   </div>
   </div><!-- /tab-setup -->
 
@@ -3659,7 +3711,8 @@ function imgParams(){const p={name:imgName,
   bg_remove:$('imgBgRemove').checked,bg_tol:parseFloat($('imgBgTol').value)||0,
   mask:imgMaskData(),
   mirror_x:!!((imgCopies[imgSel]||{}).mx),
-  mirror_y:!!((imgCopies[imgSel]||{}).my)};
+  mirror_y:!!((imgCopies[imgSel]||{}).my),
+  rotary_axis:($('rotOn').checked?$('rotAxis').value:'x')};
   const o=piece&&piece.ovr;
   if(o){if(o.ep!=null)p.power_pct=o.ep;
     if(o.ef!=null)p.feed=o.ef;}
@@ -4440,6 +4493,17 @@ async function loadSavedSettings(){
     if(g.labels!=null)$('gridLabels').checked=!!g.labels;
     drawGrid();updateGridEst();
   }
+  const rt=j.rotary;
+  if(rt){
+    if(rt.axis)$('rotAxis').value=rt.axis;
+    if(rt.roller_d!=null)$('rotRollerD').value=rt.roller_d;
+    if(rt.steps_rev!=null)$('rotStepsRev').value=rt.steps_rev;
+    if(rt.cup_d!=null)$('rotCupD').value=rt.cup_d;
+    if(rt.overlap!=null)$('rotOverlap').value=rt.overlap;
+    if(rt.on)$('rotOn').checked=true;
+    $('rotStatus').textContent=rt.on&&rt.steps_mm?
+      rt.steps_mm+' steps/mm on '+String(rt.axis||'x').toUpperCase():'';
+  }
   let txt='';
   if(j.work_origin)txt+='saved home: ('+fmt1(j.work_origin[0])+', '+
     fmt1(j.work_origin[1])+')';
@@ -4461,6 +4525,49 @@ function saveGridPrefs(){
 ['gridSpacing','gridPower','gridFeed','gridMajor','gridLabels'].forEach(id=>{
   $(id).onchange=saveGridPrefs;
 });
+// ---------- rotary (mug) attachment ----------
+function rotWrapMM(){return Math.PI*(parseFloat($('rotCupD').value)||80)+
+  (parseFloat($('rotOverlap').value)||0);}
+function applyWrapWidth(){
+  // Unrolled wrap: the image width becomes circumference + overlap so the
+  // seam lines up; the height stays whatever was set.
+  $('imgW').value=Math.round(rotWrapMM()*10)/10;
+  updateImgEst();drawGrid();}
+function rotSave(){
+  api('rotary',{on:$('rotOn').checked,axis:$('rotAxis').value,
+    roller_d:parseFloat($('rotRollerD').value)||20,
+    steps_rev:parseFloat($('rotStepsRev').value)||3200,
+    cup_d:parseFloat($('rotCupD').value)||80,
+    overlap:parseFloat($('rotOverlap').value)||0}).then(j=>{
+      log('rotary: '+j.msg);
+      $('rotStatus').textContent=(j.rotary.steps_mm?
+        j.rotary.steps_mm+' steps/mm on '+
+        String(j.rotary.axis||'x').toUpperCase()+'':'')+
+        (j.rotary.on&&!j.connected?' (applies on connect)':'');
+      if(j.rotary.on)applyWrapWidth();
+    }).catch(e=>log('rotary error: '+e.message));}
+function rotPrefs(){return{on:$('rotOn').checked,axis:$('rotAxis').value,
+    roller_d:parseFloat($('rotRollerD').value)||20,
+    steps_rev:parseFloat($('rotStepsRev').value)||3200,
+    cup_d:parseFloat($('rotCupD').value)||80,
+    overlap:parseFloat($('rotOverlap').value)||0};}
+['rotAxis','rotRollerD','rotStepsRev','rotCupD','rotOverlap'].forEach(id=>{
+  $(id).onchange=()=>{if($('rotOn').checked)return rotSave();
+    const p=rotPrefs();
+    api('rotary',Object.assign(p,{on:false})).catch(()=>{});};});
+$('rotOn').onchange=rotSave;
+on('btnRotApply',rotSave);
+on('btnRotTest',async()=>{try{const j=await api('rotary/test',{});
+  log('rotary test: '+j.msg);}catch(e){log('rotary test error: '+e.message);}});
+on('btnRotCal',()=>{
+  const m=parseFloat($('rotCal').value)||0;
+  if(m<=0)return log('enter the measured length of the 50 mm test line');
+  const sr=Math.max(1,Math.round(
+    (parseFloat($('rotStepsRev').value)||3200)*(50/m)));
+  $('rotStepsRev').value=sr;
+  rotSave();
+  log('calibrated: steps per rev rescaled to '+sr+
+    ' (measured '+m+' mm for a 50 mm line)');});
 on('btnRestoreSettings',async()=>{
   if(!confirm('Apply the saved board settings backup ($$) to the machine?'))return;
   try{const j=await api('settings/restore');
@@ -4870,6 +4977,52 @@ class Handler(BaseHTTPRequestHandler):
                 s["grid"] = g
                 save_settings(s)
                 self._send({"ok": True, "grid": g})
+            elif path == "/api/rotary":
+                s = load_settings()
+                r = s.get("rotary") or {}
+                for k in ("axis", "roller_d", "steps_rev", "cup_d", "overlap"):
+                    if payload.get(k) is not None:
+                        r[k] = payload[k]
+                r["axis"] = "y" if str(r.get("axis")) == "y" else "x"
+                on = bool(payload.get("on"))
+                r["on"] = on
+                msg = "not connected — applied on next connect"
+                if GRBL.connected:
+                    if on:
+                        cur = GRBL.dump_settings()
+                        if not r.get("saved"):
+                            r["saved"] = {k: cur.get(k) for k in
+                                          ("$100", "$101") if cur.get(k)}
+                        r["steps_mm"] = round(
+                            float(r.get("steps_rev", 3200)) /
+                            (math.pi * float(r.get("roller_d", 20))), 4)
+                        key = "$100" if r["axis"] == "x" else "$101"
+                        resp = GRBL.command(f"{key}={r['steps_mm']:.4f}") or ""
+                        if "error" in str(resp).lower():
+                            raise RuntimeError(f"board refused {key}: {resp}")
+                        msg = f"rotary on: {key}={r['steps_mm']:.4f} applied"
+                    else:
+                        for k, v in (r.get("saved") or {}).items():
+                            GRBL.command(f"{k}={v}")
+                        msg = "rotary off: original steps/mm restored"
+                s["rotary"] = r
+                save_settings(s)
+                self._send({"ok": True, "rotary": r, "msg": msg,
+                            "connected": GRBL.connected})
+            elif path == "/api/rotary/test":
+                if not GRBL.connected:
+                    raise RuntimeError("not connected")
+                r = load_settings().get("rotary") or {}
+                circ = math.pi * float(r.get("cup_d", 80)) + \
+                    float(r.get("overlap", 0))
+                ax = "Y" if str(r.get("axis")) == "y" else "X"
+                GRBL.command("M5")
+                GRBL.command(f"G21")
+                GRBL.command(f"G90")
+                GRBL.command(f"G1 {ax}{circ:.3f} F600")
+                GRBL.command(f"G1 {ax}0.000 F600")
+                self._send({"ok": True,
+                            "msg": f"one wrap of {circ:.1f} mm sent"})
             elif path == "/api/settings/restore":
                 if GRBL.job_running:
                     raise RuntimeError("cancel the job before restoring")
@@ -4974,6 +5127,7 @@ class Handler(BaseHTTPRequestHandler):
                     "mask_b64": payload.get("mask") or None,
                     "mirror_x": bool(payload.get("mirror_x", False)),
                     "mirror_y": bool(payload.get("mirror_y", False)),
+                    "rotary_axis": payload.get("rotary_axis") or "x",
                 }
                 # Optional piece-shape clip: rows are cut off at the
                 # workpiece outline. Batch mode clips against the active
