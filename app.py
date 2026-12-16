@@ -1320,6 +1320,132 @@ def _svg_offset(pts, d, closed):
     return out
 
 
+# ---- text tool: turn a string into flattened vector loops ----
+_FONT_DIRS = ("/usr/share/fonts/TTF", "/usr/share/fonts/liberation",
+              "/usr/share/fonts/truetype/dejavu")
+_FONT_KINDS = {
+    "sans": ("DejaVuSans.ttf", "LiberationSans-Regular.ttf"),
+    "sans-bold": ("DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"),
+    "serif": ("DejaVuSerif.ttf", "LiberationSerif-Regular.ttf"),
+    "serif-bold": ("DejaVuSerif-Bold.ttf", "LiberationSerif-Bold.ttf"),
+    "mono": ("DejaVuSansMono.ttf", "LiberationMono-Regular.ttf"),
+    "mono-bold": ("DejaVuSansMono-Bold.ttf", "LiberationMono-Bold.ttf"),
+}
+
+
+def _font_path(kind):
+    import os
+    for d in _FONT_DIRS:
+        for fn in _FONT_KINDS.get(kind, _FONT_KINDS["sans"]):
+            p = os.path.join(d, fn)
+            if os.path.exists(p):
+                return p
+    return None
+
+
+def _flatten_quad(p0, c, p1, n=8):
+    out = []
+    for i in range(1, n + 1):
+        t = i / float(n)
+        a = (1.0 - t) * (1.0 - t)
+        b = 2.0 * (1.0 - t) * t
+        d = t * t
+        out.append((a * p0[0] + b * c[0] + d * p1[0],
+                    a * p0[1] + b * c[1] + d * p1[1]))
+    return out
+
+
+def text_to_doc(text, size_mm=20.0, kind="sans"):
+    """Flatten `text` into an SVG-doc-like dict of closed loops (mm).
+
+    Reads the TrueType outlines with fontTools, flattens the quadratic
+    curves into short segments and lays the glyphs out left to right
+    using their real advance widths.  Y is up (font space);
+    svg_work_loops() flips it for the bed.
+    """
+    from fontTools.ttLib import TTFont
+    path = _font_path(kind)
+    if not path:
+        raise RuntimeError("no TrueType font found for " + str(kind))
+    f = TTFont(path)
+    upem = float(f["head"].unitsPerEm) or 1000.0
+    scale = max(0.01, float(size_mm)) / upem
+    cmap = f.getBestCmap() or {}
+    gset = f.getGlyphSet()
+    hmtx = f["hmtx"]
+
+    class _Pen:
+        def __init__(self):
+            self.shapes = []
+            self.cur = []
+            self.last = None
+
+        def moveTo(self, pts):
+            self.cur = [pts]
+            self.last = pts
+
+        def lineTo(self, pts):
+            self.cur.append(pts)
+            self.last = pts
+
+        def qCurveTo(self, *pts):
+            # last point is on-curve; the rest are off-curve controls
+            # (TrueType chains imply on-curve midpoints between them)
+            if not pts:
+                return
+            end = pts[-1]
+            offs = list(pts[:-1]) or [end]
+            on = self.last
+            for i in range(len(offs)):
+                if i + 1 < len(offs):
+                    nxt = ((offs[i][0] + offs[i + 1][0]) / 2.0,
+                           (offs[i][1] + offs[i + 1][1]) / 2.0)
+                else:
+                    nxt = end
+                self.cur.extend(_flatten_quad(on, offs[i], nxt))
+                on = nxt
+
+        def closePath(self):
+            if len(self.cur) > 2:
+                self.shapes.append(self.cur)
+            self.cur = []
+            self.last = None
+
+    def adv(name):
+        try:
+            return float(hmtx[name][0])
+        except Exception:
+            return 0.5 * upem
+
+    space_name = cmap.get(32)
+    space_adv = adv(space_name) if space_name else 0.5 * upem
+    shapes = []
+    x = 0.0
+    for ch in str(text):
+        if ch == " ":
+            x += space_adv * scale
+            continue
+        name = cmap.get(ord(ch))
+        if name is None:
+            x += space_adv * scale
+            continue
+        pen = _Pen()
+        try:
+            gset[name].draw(pen)
+        except Exception:
+            pass
+        for c in pen.shapes:
+            shapes.append({
+                "pts": [[round(x + a * scale, 3), round(b * scale, 3)]
+                        for a, b in c],
+                "closed": True})
+        x += adv(name) * scale
+    xs = [p[0] for sh in shapes for p in sh["pts"]]
+    w = (max(xs) - min(xs)) if xs else 0.0
+    return {"w_mm": round(w, 2) or round(x * scale, 2),
+            "h_mm": round(float(size_mm), 2), "shapes": shapes}
+
+
 def svg_work_loops(doc, scale, x_mm, y_mm):
     """Scaled, placed, Y-flipped loops in machine work coordinates."""
     xs = [p[0] for s in doc["shapes"] for p in s["pts"]]
@@ -1792,6 +1918,8 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     title="Jog, home, unlock"><span class="ric">&#10022;</span>Machine</button>
     <button class="tabbtn railbtn" data-tab="setup"
     title="Grid, workspace, backup"><span class="ric">&#9881;</span>Setup</button>
+    <button class="tabbtn railbtn" data-tab="text"
+    title="Engrave or cut text"><span class="ric">A</span>Text</button>
   </nav>
   <div class="pages">
   <div id="tab-design" class="tabpage">
@@ -1921,6 +2049,22 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
         > mm</label>
         <button id="btnCutPiece" title="Cut the selected piece outline using the SVG cut power / feed / passes">Cut outline</button>
         <span class="pos">image etches clip to the piece outline</span>
+      </div>
+      <div class="row" title="Ctrl-click pieces in the Objects list to select several">
+        <button id="btnAlignL" disabled title="Align the left edges of all selected pieces">Align L</button>
+        <button id="btnAlignR" disabled title="Align the right edges of all selected pieces">Align R</button>
+        <button id="btnAlignT" disabled title="Align the top edges of all selected pieces">Align T</button>
+        <button id="btnAlignB" disabled title="Align the bottom edges of all selected pieces">Align B</button>
+        <button id="btnFlipH" disabled title="Mirror the selected pieces left-to-right">Flip H</button>
+        <button id="btnFlipV" disabled title="Mirror the selected pieces top-to-bottom">Flip V</button>
+      </div>
+      <div class="row" title="These values replace the material's settings for this piece only">
+        <label><input type="checkbox" id="ovrOn"> Override for this piece</label>
+        <label>Etch % <input type="number" id="ovrEp" min="1" max="100" step="5" placeholder="-"></label>
+        <label>Etch feed <input type="number" id="ovrEf" min="1" step="100" placeholder="-"></label>
+        <label>Cut % <input type="number" id="ovrCp" min="1" max="100" step="5" placeholder="-"></label>
+        <label>Cut feed <input type="number" id="ovrCf" min="1" step="50" placeholder="-"></label>
+        <label>Cut passes <input type="number" id="ovrCn" min="1" step="1" placeholder="1"></label>
       </div>
     </div>
   </div>
@@ -2204,6 +2348,47 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     </details>
   </div>
   </div><!-- /tab-setup -->
+
+  <div id="tab-text" class="tabpage" style="display:none">
+  <div class="card">
+    <h2>Text</h2>
+    <div class="grp" style="margin-top:0">
+      <div class="row">
+        <label>Text <input type="text" id="txtText" value="Hello"
+        style="width:240px"></label>
+        <label>Font
+        <select id="txtFont" title="Installed TrueType fonts">
+          <option value="sans">Sans</option>
+          <option value="sans-bold">Sans bold</option>
+          <option value="serif">Serif</option>
+          <option value="serif-bold">Serif bold</option>
+          <option value="mono">Mono</option>
+          <option value="mono-bold">Mono bold</option>
+        </select></label>
+        <label>Size <input type="number" id="txtSize" value="20"
+        min="2" max="300" step="1"> mm</label>
+      </div>
+      <div class="row">
+        <label>X <input type="number" id="txtX" value="0" step="5">
+        mm</label>
+        <label>Y <input type="number" id="txtY" value="0" step="5">
+        mm</label>
+        <label>Power % <input type="number" id="txtPower" value="80"
+        min="1" max="100" step="5"></label>
+        <label>Feed <input type="number" id="txtFeed" value="300"
+        min="1" step="50"></label>
+        <label>Passes <input type="number" id="txtPasses" value="1"
+        min="1" step="1"></label>
+      </div>
+      <div class="row">
+        <button id="btnTxtPreview">Preview path</button>
+        <button id="btnTxtCut" class="primary">Cut text</button>
+        <span class="pos" id="txtInfo">TrueType outlines, flattened and
+        Y-flipped for the bed</span>
+      </div>
+    </div>
+  </div>
+  </div><!-- /tab-text -->
   </div><!-- /pages -->
 </main>
 <div id="setupOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);
@@ -2565,8 +2750,10 @@ function readPieceInputs(){
   // keep the pieces list in sync with the boxes, not just the alias
   const sh=($('pieceShape')&&$('pieceShape').value)||'rect';
   const rr=Math.max(0.5,parseFloat($('pieceR').value)||5);
+  const prevOv=(actIdx>=0&&actIdx<pieces.length&&pieces[actIdx])?
+    (pieces[actIdx].ovr||null):null;
   const p={x,y,w,h,shape:sh,
-    r:sh==='rrect'?Math.min(rr,Math.min(w,h)/2):0};
+    r:sh==='rrect'?Math.min(rr,Math.min(w,h)/2):0,ovr:prevOv};
   if(actIdx<0||actIdx>=pieces.length){pieces.push(p);actIdx=pieces.length-1;}
   else pieces[actIdx]=p;
   return p;
@@ -2579,6 +2766,13 @@ function syncPieceInputs(){
   if($('pieceShape'))$('pieceShape').value=sh;
   if($('pieceR'))$('pieceR').value=Math.round((piece.r||5)*10)/10;
   const rl=$('pieceRLab');if(rl)rl.style.display=sh==='rrect'?'':'none';
+  const o=piece.ovr||null;
+  if($('ovrOn'))$('ovrOn').checked=!!o;
+  if($('ovrEp'))$('ovrEp').value=o&&o.ep!=null?o.ep:'';
+  if($('ovrEf'))$('ovrEf').value=o&&o.ef!=null?o.ef:'';
+  if($('ovrCp'))$('ovrCp').value=o&&o.cp!=null?o.cp:'';
+  if($('ovrCf'))$('ovrCf').value=o&&o.cf!=null?o.cf:'';
+  if($('ovrCn'))$('ovrCn').value=o&&o.cn!=null?o.cn:'';
 }
 // ---- multi-piece canvas helpers ----
 function setAct(i){
@@ -2594,10 +2788,13 @@ function updPiecesInfo(){
     ' · '+(imgName?imgCopies.length+' image '+
     (imgCopies.length>1?'copies':'copy'):'no image yet');
   const d=$('btnDelPiece');if(d)d.disabled=false;
+  const many=selP.size>1;
+  ['btnAlignL','btnAlignR','btnAlignT','btnAlignB','btnFlipH',
+   'btnFlipV'].forEach(id=>{const b=$(id);if(b)b.disabled=!many;});
 }
 function savePieces(){
   try{api('pieces',{pieces:pieces.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,
-    shape:p.shape||'rect',r:p.r||0})),
+    shape:p.shape||'rect',r:p.r||0,ovr:p.ovr||null})),
     imgCopies:imgCopies.map(c=>({x:c.x,y:c.y}))})
     .catch(()=>{});}catch(e){}
 }
@@ -2605,7 +2802,7 @@ function savePieces(){
 let undoStack=[],redoStack=[],editFocus=null,dragUndoSnap=null;
 function snapState(){return JSON.stringify({
   p:pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
-    shape:q.shape||'rect',r:q.r||0})),
+    shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null})),
   c:imgCopies.map(q=>({x:q.x,y:q.y})),a:actIdx,s:imgSel});}
 function pushUndo(s){undoStack.push(s);
   if(undoStack.length>60)undoStack.shift();
@@ -2614,7 +2811,7 @@ function pushUndoNow(){pushUndo(snapState());}
 function applySnap(js){const o=JSON.parse(js);
   pieces.splice(0,pieces.length);
   o.p.forEach(q=>pieces.push({x:q.x,y:q.y,w:q.w,h:q.h,
-    shape:q.shape||'rect',r:q.r||0}));
+    shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null}));
   imgCopies.splice(0,imgCopies.length);
   o.c.forEach(q=>imgCopies.push({x:q.x,y:q.y}));
   actIdx=pieces.length?Math.max(0,Math.min(o.a,pieces.length-1)):-1;
@@ -2663,8 +2860,10 @@ function renderTree(){
       kids[i].some(j=>selI.has(j)));
     const shp=(p.shape&&p.shape!=='rect')?
       ' '+(p.shape==='rrect'?'rounded':p.shape):'';
-    s+=row('p',i,'▸ Piece '+(i+1)+shp+' <span class="tdim">'+
-      Math.round(p.w)+'×'+Math.round(p.h)+'</span>',sel);
+    s+=row('p',i,'▸ Piece '+(i+1)+shp+
+      (p.ovr?' <span class="tdim">ovr</span>':'')+
+      ' <span class="tdim">'+Math.round(p.w)+'×'+Math.round(p.h)+
+      '</span>',sel);
     kids[i].forEach(j=>{
       s+=row('i',j,'🖼 image copy '+(j+1),selI.has(j));});});
   if(off.length){
@@ -3200,6 +3399,10 @@ on('btnCutPiece',async()=>{
     power:parseFloat($('svgPower').value)||80,
     feed:parseFloat($('svgFeed').value)||300,
     passes:Math.max(1,parseInt($('svgPasses').value)||1)};
+  const ovr=piece.ovr;
+  if(ovr){if(ovr.cp!=null)params.power=ovr.cp;
+    if(ovr.cf!=null)params.feed=ovr.cf;
+    if(ovr.cn!=null)params.passes=ovr.cn;}
   const shp=params.piece.shape;
   if(!confirm('Cut the piece outline ('+(shp==='rrect'?
     'rounded '+Math.round(piece.w)+'×'+Math.round(piece.h):shp)+
@@ -3210,6 +3413,61 @@ on('btnCutPiece',async()=>{
       j.lines+' lines)');}
   catch(e){log('piece outline cut error: '+e.message);}
 });
+// ---- multi-select align / flip (selection lives in selP) ----
+function selPieceIdxs(){return [...selP].filter(i=>i>=0&&i<pieces.length);}
+function selBBox(ix){
+  let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+  ix.forEach(i=>{const p=pieces[i];
+    minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x+p.w);
+    miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y+p.h);});
+  return{minx,maxx,miny,maxy};}
+function afterSelEdit(){
+  syncPieceInputs();updPiecesInfo();drawGrid();savePieces();renderTree();}
+function alignSel(mode){
+  const ix=selPieceIdxs();if(ix.length<2)return;
+  pushUndoNow();
+  const b=selBBox(ix);
+  ix.forEach(i=>{const p=pieces[i];
+    if(mode==='l')p.x=b.minx;
+    if(mode==='r')p.x=b.maxx-p.w;
+    if(mode==='t')p.y=b.maxy-p.h;
+    if(mode==='b')p.y=b.miny;});
+  afterSelEdit();}
+function flipSel(axis){
+  const ix=selPieceIdxs();if(ix.length<2)return;
+  pushUndoNow();
+  const b=selBBox(ix);
+  ix.forEach(i=>{const p=pieces[i];
+    if(axis==='h')p.x=b.minx+b.maxx-p.x-p.w;
+    if(axis==='v')p.y=b.miny+b.maxy-p.y-p.h;});
+  afterSelEdit();}
+on('btnAlignL',()=>alignSel('l'));
+on('btnAlignR',()=>alignSel('r'));
+on('btnAlignT',()=>alignSel('t'));
+on('btnAlignB',()=>alignSel('b'));
+on('btnFlipH',()=>flipSel('h'));
+on('btnFlipV',()=>flipSel('v'));
+// ---- per-piece power/feed overrides ----
+function ovrApply(){
+  if(!piece)return;
+  if(!$('ovrOn').checked){piece.ovr=null;}
+  else{
+    const o={};
+    const ep=parseFloat($('ovrEp').value);
+    const ef=parseFloat($('ovrEf').value);
+    const cp=parseFloat($('ovrCp').value);
+    const cf=parseFloat($('ovrCf').value);
+    const cn=parseFloat($('ovrCn').value);
+    if(isFinite(ep)&&ep>0)o.ep=Math.min(100,ep);
+    if(isFinite(ef)&&ef>0)o.ef=ef;
+    if(isFinite(cp)&&cp>0)o.cp=Math.min(100,cp);
+    if(isFinite(cf)&&cf>0)o.cf=cf;
+    if(isFinite(cn)&&cn>0)o.cn=Math.round(cn);
+    piece.ovr=Object.keys(o).length?o:null;
+  }
+  renderTree();savePieces();}
+['ovrOn','ovrEp','ovrEf','ovrCp','ovrCf','ovrCn'].forEach(id=>{
+  const el=$(id);if(el){el.oninput=ovrApply;el.onchange=ovrApply;}});
 on('btnUndo',()=>{doUndo();});
 on('btnRedo',()=>{doRedo();});
 
@@ -3247,7 +3505,8 @@ $('canvasFile').onchange=e=>{
         w:Math.max(1,Math.round(p.w||10)),h:Math.max(1,Math.round(p.h||10)),
         shape:(['rect','circle','ellipse','rrect','diamond',
         'triangle'].indexOf(p.shape)>=0)?
-        p.shape:'rect',r:Math.max(0,parseFloat(p.r)||0)}));
+        p.shape:'rect',r:Math.max(0,parseFloat(p.r)||0),
+        ovr:(p.ovr&&typeof p.ovr==='object')?p.ovr:null}));
       actIdx=Math.max(0,Math.min(parseInt(proj.act,10)||0,pieces.length-1));
       piece=pieces[actIdx];
       imgCopies=(Array.isArray(proj.imgs)?proj.imgs:[]).map(c=>
@@ -3352,7 +3611,7 @@ function pieceClipGeom(c){
   return{shape:p.shape||'rect',r:p.r||0,
     x:Math.round((p.x-ox)*10)/10,y:Math.round((p.y-oy)*10)/10,
     w:p.w,h:p.h};}
-function imgParams(){return{name:imgName,
+function imgParams(){const p={name:imgName,
   width:parseFloat($('imgW').value)||120,height:parseFloat($('imgH').value)||90,
   invert:$('imgInvert').checked,power_pct:parseFloat($('imgPower').value)||85,
   feed:parseFloat($('imgFeed').value)||1500,step:parseFloat($('imgStep').value)||0.1,
@@ -3363,7 +3622,11 @@ function imgParams(){return{name:imgName,
   white_pct:parseFloat($('imgWhite').value)||100,
   x:parseFloat($('imgX').value)||0,y:parseFloat($('imgY').value)||0,
   bg_remove:$('imgBgRemove').checked,bg_tol:parseFloat($('imgBgTol').value)||0,
-  mask:imgMaskData()};}
+  mask:imgMaskData()};
+  const o=piece&&piece.ovr;
+  if(o){if(o.ep!=null)p.power_pct=o.ep;
+    if(o.ef!=null)p.feed=o.ef;}
+  return p;}
 // Image placement rectangle in work coordinates (mm), from the inputs.
 function imgRectGeom(){
   return{x:parseFloat($('imgX').value)||0,y:parseFloat($('imgY').value)||0,
@@ -3850,11 +4113,42 @@ on('btnSvgCut',async()=>{
     log('svg cut started — about '+j.est_minutes+' min ('+j.lines+' lines)');}
   catch(e){log('svg cut error: '+e.message);}
 });
+// ---- text tool ----------------------------------------------------
+function txtParams(){return{
+  text:String($('txtText').value||''),
+  size_mm:parseFloat($('txtSize').value)||20,
+  font:$('txtFont').value||'sans',
+  x:parseFloat($('txtX').value)||0,
+  y:parseFloat($('txtY').value)||0};}
+on('btnTxtPreview',async()=>{
+  if(!String($('txtText').value).trim()){log('type some text first');
+    return;}
+  try{
+    const j=await api('text/preview',txtParams());
+    svgLoops=j.loops||[];drawGrid();
+    $('txtInfo').textContent=svgLoops.length+
+      ' contours on the canvas';
+  }catch(e){log('text preview error: '+e.message);}});
+on('btnTxtCut',async()=>{
+  const p=txtParams();
+  if(!p.text.trim()){log('type some text first');return;}
+  const power=Math.max(1,parseFloat($('txtPower').value)||80);
+  const feed=Math.max(1,parseFloat($('txtFeed').value)||300);
+  const passes=Math.max(1,parseInt($('txtPasses').value)||1);
+  if(!confirm('Cut the text "'+p.text+'" at '+p.size_mm+' mm — '+
+    power+'% / '+feed+' mm/min, '+passes+' pass(es)? Material and '+
+    'focus first.'))return;
+  try{
+    const j=await api('text/cut',Object.assign(p,{power,feed,passes}));
+    log('text cut started — about '+j.est_minutes+' min ('+
+      j.lines+' lines)');
+  }catch(e){log('text cut error: '+e.message);}});
 async function loadPiece(){
   try{const j=await api('pieces');
     if(j&&j.pieces&&j.pieces.length){
       pieces=j.pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
-        shape:q.shape||'rect',r:q.r||0}));actIdx=0;piece=pieces[0];
+        shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null}));actIdx=0;
+      piece=pieces[0];
       if(j.imgCopies&&j.imgCopies.length){
         imgCopies=j.imgCopies.map(c=>({x:c.x,y:c.y}));
         imgSel=0;syncImgInputs();}
@@ -4042,7 +4336,7 @@ on('btnSetupClose',setupClose);
 function showTab(name){
   document.querySelectorAll('.tabbtn').forEach(b=>
     b.classList.toggle('active',b.dataset.tab===name));
-  ['design','jobs','machine','setup'].forEach(n=>{
+  ['design','jobs','machine','setup','text'].forEach(n=>{
     const el=$('tab-'+n);
     if(el)el.style.display=n===name?'grid':'none';});
   try{localStorage.setItem('atomstack-tab',name);}catch(e){}
@@ -4436,13 +4730,29 @@ class Handler(BaseHTTPRequestHandler):
                         if sh not in ("rect", "circle", "ellipse", "rrect",
                                       "diamond", "triangle"):
                             sh = "rect"
+                        ovr = None
+                        io = it.get("ovr")
+                        if isinstance(io, dict):
+                            ovr = {}
+                            for k in ("ep", "ef", "cp", "cf", "cn"):
+                                v = io.get(k)
+                                if v is None:
+                                    continue
+                                try:
+                                    v = float(v)
+                                except (TypeError, ValueError):
+                                    continue
+                                if v > 0:
+                                    ovr[k] = v
+                            ovr = ovr or None
                         items.append({
                             "x": float(it.get("x", 0)),
                             "y": float(it.get("y", 0)),
                             "w": w, "h": h, "shape": sh,
                             "r": (max(0.0, min(float(it.get("r") or 0),
                                                min(w, h) / 2.0))
-                                  if sh == "rrect" else 0.0)})
+                                  if sh == "rrect" else 0.0),
+                            "ovr": ovr})
                     except (TypeError, ValueError, AttributeError):
                         pass
                 icopies = []
@@ -4647,6 +4957,44 @@ class Handler(BaseHTTPRequestHandler):
                     if not GRBL.piece_offset:
                         GRBL.command("G90")
                         GRBL.command(f"G10 L2 P1 X{bo[0]:.3f} Y{bo[1]:.3f}")
+                        GRBL.work_origin = [bo[0], bo[1], 0.0]
+                    GRBL.last_error = ""
+                    GRBL.start_job(txt)
+                    self._send({"ok": True, "lines": n,
+                                "est_minutes": round(est, 1)})
+            elif path in ("/api/text/preview", "/api/text/cut"):
+                doc = text_to_doc(str(payload.get("text", "")),
+                                  float(payload.get("size_mm", 20) or 20),
+                                  str(payload.get("font", "sans")))
+                x_mm = float(payload.get("x", 0.0))
+                y_mm = float(payload.get("y", 0.0))
+                if path == "/api/text/preview":
+                    loops = [{"pts": [[round(a, 3), round(b, 3)]
+                                      for a, b in pts],
+                              "closed": c}
+                             for pts, c in svg_work_loops(doc, 1.0,
+                                                          x_mm, y_mm)]
+                    self._send({"ok": True, "loops": loops})
+                else:
+                    if not doc["shapes"]:
+                        raise RuntimeError("nothing to cut — type "
+                                           "some text first")
+                    txt, n, est = build_svg_gcode(
+                        doc, 1.0, x_mm, y_mm,
+                        int(payload.get("passes", 1)),
+                        float(payload.get("feed", 300.0)),
+                        float(payload.get("power", 80.0)), 0.0, "in")
+                    if not GRBL.connected:
+                        raise RuntimeError("not connected")
+                    bo = GRBL.board_origin or GRBL.work_origin
+                    if not bo:
+                        raise RuntimeError(
+                            "set home first "
+                            "(Manual control → Set home here)")
+                    if not GRBL.piece_offset:
+                        GRBL.command("G90")
+                        GRBL.command(
+                            f"G10 L2 P1 X{bo[0]:.3f} Y{bo[1]:.3f}")
                         GRBL.work_origin = [bo[0], bo[1], 0.0]
                     GRBL.last_error = ""
                     GRBL.start_job(txt)
