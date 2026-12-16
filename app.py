@@ -1977,6 +1977,28 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     </div>
   </div>
 
+  <div class="card" id="imgPropsCard" style="display:none">
+    <h2>Image properties</h2>
+      <div class="grp">
+        <div class="grp-t">Size &amp; placement</div>
+        <div class="row">
+          <label>Width <input type="number" id="imgW" value="120" min="5"
+          max="400"> mm</label>
+          <label>Height <input type="number" id="imgH" value="90" min="5"
+          max="400"> mm</label>
+          <label><input type="checkbox" id="imgLock" checked> lock aspect</label>
+          <label>X <input type="number" id="imgX" value="0" min="0"
+          max="400"> mm</label>
+          <label>Y <input type="number" id="imgY" value="0" min="0"
+          max="400"> mm</label>
+          <label>Detail <select id="imgStep">
+          <option value="0.5">0.5 mm (fast)</option>
+          <option value="0.25">0.25 mm</option>
+          <option value="0.15">0.15 mm</option>
+          <option value="0.1" selected>0.1 mm (photo)</option></select></label>
+        </div>
+      </div>
+  </div>
   <div class="card">
     <h2>Workpieces</h2>
     <div class="grp" style="margin-top:0">
@@ -2061,25 +2083,6 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
       <div style="margin-top:10px"><canvas id="imgPrev" width="2" height="2"
         style="max-width:100%;border:1px solid var(--line);border-radius:8px;
         background:#101318"></canvas></div>
-      <div class="grp">
-        <div class="grp-t">Size &amp; placement</div>
-        <div class="row">
-          <label>Width <input type="number" id="imgW" value="120" min="5"
-          max="400"> mm</label>
-          <label>Height <input type="number" id="imgH" value="90" min="5"
-          max="400"> mm</label>
-          <label><input type="checkbox" id="imgLock" checked> lock aspect</label>
-          <label>X <input type="number" id="imgX" value="0" min="0"
-          max="400"> mm</label>
-          <label>Y <input type="number" id="imgY" value="0" min="0"
-          max="400"> mm</label>
-          <label>Detail <select id="imgStep">
-          <option value="0.5">0.5 mm (fast)</option>
-          <option value="0.25">0.25 mm</option>
-          <option value="0.15">0.15 mm</option>
-          <option value="0.1" selected>0.1 mm (photo)</option></select></label>
-        </div>
-      </div>
       <div class="grp">
         <div class="grp-t">Tone</div>
         <div class="row">
@@ -3639,6 +3642,8 @@ function pieceClipGeom(c){
   return{shape:p.shape||'rect',r:p.r||0,
     x:Math.round((p.x-ox)*10)/10,y:Math.round((p.y-oy)*10)/10,
     w:p.w,h:p.h};}
+function updImgPropsVis(){const el=$('imgPropsCard');
+  if(el)el.style.display=imgName?'':'none';}
 function imgParams(){const p={name:imgName,
   width:parseFloat($('imgW').value)||120,height:parseFloat($('imgH').value)||90,
   invert:$('imgInvert').checked,power_pct:parseFloat($('imgPower').value)||85,
@@ -3849,6 +3854,7 @@ $('imgFile').onchange=async e=>{
     syncImgInputs();
     $('imgInfo').textContent=j.name+' — '+j.width+'×'+j.height+' px '+j.format;
     drawImgPreview();fitImgSize();updateImgEst();drawGrid();
+    updImgPropsVis();
     setDis('btnImgEtch',false);
     log('image loaded: '+j.name+' ('+j.width+'×'+j.height+', '+j.format+')');
   }catch(err){log('image upload error: '+err.message);}
