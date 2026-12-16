@@ -1697,7 +1697,23 @@ color:var(--dim);white-space:nowrap}
 .grp select{height:32px}
 details summary{color:var(--dim);font-size:12px;cursor:pointer}
 h1{font-size:17px;margin:0;font-weight:600}
-main{max-width:960px;margin:0 auto;padding:18px;display:grid;gap:16px}
+main{max-width:1280px;margin:0 auto;padding:18px;display:flex;gap:16px;
+align-items:flex-start}
+.rail{flex:0 0 86px;display:flex;flex-direction:column;gap:6px;
+background:var(--panel);border:1px solid var(--line);border-radius:10px;
+padding:8px;position:sticky;top:12px}
+.rail .railbtn{display:flex;flex-direction:column;align-items:center;
+gap:5px;background:none;border:1px solid transparent;color:var(--dim);
+border-radius:8px;padding:10px 2px;font-size:11px;font-weight:600}
+.rail .railbtn .ric{font-size:20px;line-height:1}
+.rail .railbtn:hover{background:#262c35}
+.rail .railbtn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.pages{flex:1;min-width:0}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;
+align-items:start}
+.sidecol{display:grid;gap:16px;align-content:start}
+.zoombar{margin-top:10px}
+@media (max-width:980px){.workspace{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
 .card h2{margin:0 0 12px;font-size:14px;color:var(--dim);text-transform:uppercase;
 letter-spacing:.06em}
@@ -1724,9 +1740,9 @@ overflow-y:auto;padding:10px;font-family:ui-monospace,monospace;font-size:12px;
 white-space:pre-wrap;color:var(--dim)}
 #fileinfo{color:var(--dim);font-size:13px}
 input[type=range]{width:220px;vertical-align:middle}
-#gridWrap{position:relative;max-width:760px;flex:1;min-width:0}
+#gridWrap{position:relative;flex:1;min-width:0}
 .objwrap{display:flex;gap:12px;align-items:flex-start}
-.tree{flex:0 0 210px;width:210px;background:#101318;border:1px solid var(--line);
+.tree{width:100%;background:#101318;border:1px solid var(--line);
  border-radius:8px;padding:8px;font-size:12px;min-height:160px;max-height:570px;
  overflow-y:auto}
 .tree-t{font-size:10px;text-transform:uppercase;letter-spacing:.08em;
@@ -1745,7 +1761,7 @@ border-radius:8px;touch-action:none;display:block}
 border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
 .tabbtn:hover{background:#262c35}
 .tabbtn.active{background:var(--acc);border-color:var(--acc);color:#fff}
-.tabpage{display:grid;gap:16px}
+.tabpage{display:grid;gap:16px;flex:1;min-width:0}
  .subtabbar{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px}
  .subtabbtn{background:var(--panel);border:1px solid var(--line);color:var(--dim);
    padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px}
@@ -1763,13 +1779,57 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
   <select id="portSel"></select>
   <button id="btnConnect" class="primary">Connect</button>
   <span id="statePill" class="pill off">disconnected</span>
+  <button id="btnGo" class="primary" title="Start the job on the active tab"
+  style="margin-left:auto">Start</button>
 </header>
 <main>
-  <nav class="tabbar">
-    <button class="tabbtn active" data-tab="prepare">Prepare</button>
-    <button class="tabbtn" data-tab="settings">Settings &amp; Setup</button>
+  <nav class="rail">
+    <button class="tabbtn railbtn active" data-tab="design"
+    title="Canvas, pieces and position"><span class="ric">&#9638;</span>Design</button>
+    <button class="tabbtn railbtn" data-tab="jobs"
+    title="G-code, image etching and SVG cut"><span class="ric">&#9654;</span>Jobs</button>
+    <button class="tabbtn railbtn" data-tab="machine"
+    title="Jog, home, unlock"><span class="ric">&#10022;</span>Machine</button>
+    <button class="tabbtn railbtn" data-tab="setup"
+    title="Grid, workspace, backup"><span class="ric">&#9881;</span>Setup</button>
   </nav>
-  <div id="tab-prepare" class="tabpage">
+  <div class="pages">
+  <div id="tab-design" class="tabpage">
+  <div class="workspace">
+  <div class="card">
+    <h2>Canvas</h2>
+    <div class="pos" id="offsetState" style="margin-bottom:10px">no offset &mdash;
+    g-code jobs start at board home (front-left)</div>
+    <div id="gridWrap">
+      <svg id="gridSvg" viewBox="0 0 100 100"></svg>
+      <canvas id="pathCanvas"></canvas>
+    </div>
+    <div class="row zoombar">
+      <button id="zoomOut" title="Zoom out">&#8722;</button>
+      <span class="pos" id="zoomPct" style="min-width:52px;text-align:center">100%</span>
+      <button id="zoomIn" title="Zoom in">+</button>
+      <button id="zoomFit" title="Fit the whole board">Fit</button>
+    </div>
+    <div class="grp">
+      <div class="grp-t">Piece offset</div>
+      <div class="row">
+        <label>Piece W <input type="number" id="pieceW" value="120" min="1"
+        > mm</label>
+        <label>H <input type="number" id="pieceH" value="90" min="1"
+        > mm</label>
+        <label>X <input type="number" id="pieceX" value="20" min="0"
+        > mm</label>
+        <label>Y <input type="number" id="pieceY" value="20" min="0"
+        > mm</label>
+        <button id="btnApplyOffset" class="primary">Apply piece offset</button>
+        <button id="btnClearOffset">Clear offset</button>
+        <span class="pos">drag the blue rectangle, or type exact values</span>
+      </div>
+    </div>
+  </div>
+  <div class="sidecol">
+  <div class="card"><h2>Objects</h2>
+    <div class="tree" id="objTree"></div></div>
   <div class="card">
     <h2>Position &amp; status</h2>
     <div class="status" id="statusText">not connected</div>
@@ -1832,6 +1892,43 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     </details>
   </div>
 
+  <div class="card">
+    <h2>Workpieces</h2>
+    <div class="grp" style="margin-top:0">
+      <div class="row">
+        <button id="btnDrawPiece">Draw piece</button>
+        <button id="btnCopyPiece">Copy</button>
+        <button id="btnPastePiece">Paste</button>
+        <button id="btnDelPiece">Delete</button>
+        <button id="btnUndo" disabled title="Ctrl+Z">Undo</button>
+        <button id="btnRedo" disabled title="Ctrl+Y">Redo</button>
+        <input type="file" id="canvasFile" accept=".json,application/json"
+        style="display:none">
+        <span class="pos" id="piecesInfo">1 piece</span>
+      </div>
+      <div class="row">
+        <label>Shape
+        <select id="pieceShape" title="Outline shape of the selected piece">
+          <option value="rect">Rectangle</option>
+          <option value="circle">Circle</option>
+          <option value="ellipse">Ellipse</option>
+          <option value="rrect">Rounded rect</option>
+          <option value="diamond">Diamond</option>
+          <option value="triangle">Triangle</option>
+        </select></label>
+        <label id="pieceRLab" style="display:none">Corner R
+        <input type="number" id="pieceR" value="5" min="0.5" step="0.5"
+        > mm</label>
+        <button id="btnCutPiece" title="Cut the selected piece outline using the SVG cut power / feed / passes">Cut outline</button>
+        <span class="pos">image etches clip to the piece outline</span>
+      </div>
+    </div>
+  </div>
+  </div><!-- /sidecol -->
+  </div><!-- /workspace -->
+  </div><!-- /tab-design -->
+
+  <div id="tab-jobs" class="tabpage" style="display:none">
   <div class="card">
     <div class="subtabbar">
       <button class="subtabbtn active" data-jobtab="gcode">G-code job</button>
@@ -2010,71 +2107,12 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
   </div>
 
   <div class="card">
-    <h2>Board grid &amp; workpiece</h2>
-    <div class="pos" id="offsetState" style="margin-bottom:10px">no offset &mdash;
-    g-code jobs start at board home (front-left)</div>
-    <div class="objwrap">
-      <div class="tree" id="objTree"><div class="tree-t">Objects</div></div>
-      <div id="gridWrap">
-        <svg id="gridSvg" viewBox="0 0 100 100"></svg>
-        <canvas id="pathCanvas"></canvas>
-      </div>
-    </div>
-    <div class="grp">
-      <div class="grp-t">Piece offset</div>
-      <div class="row">
-        <label>Piece W <input type="number" id="pieceW" value="120" min="1"
-        > mm</label>
-        <label>H <input type="number" id="pieceH" value="90" min="1"
-        > mm</label>
-        <label>X <input type="number" id="pieceX" value="20" min="0"
-        > mm</label>
-        <label>Y <input type="number" id="pieceY" value="20" min="0"
-        > mm</label>
-        <button id="btnApplyOffset" class="primary">Apply piece offset</button>
-        <button id="btnClearOffset">Clear offset</button>
-        <span class="pos">drag the blue rectangle, or type exact values</span>
-      </div>
-    </div>
-    <div class="grp">
-      <div class="grp-t">Workpieces</div>
-      <div class="row">
-        <button id="btnDrawPiece">Draw piece</button>
-        <button id="btnCopyPiece">Copy</button>
-        <button id="btnPastePiece">Paste</button>
-        <button id="btnDelPiece">Delete</button>
-        <button id="btnUndo" disabled title="Ctrl+Z">Undo</button>
-        <button id="btnRedo" disabled title="Ctrl+Y">Redo</button>
-        <input type="file" id="canvasFile" accept=".json,application/json"
-        style="display:none">
-        <span class="pos" id="piecesInfo">1 piece</span>
-      </div>
-      <div class="row">
-        <label>Shape
-        <select id="pieceShape" title="Outline shape of the selected piece">
-          <option value="rect">Rectangle</option>
-          <option value="circle">Circle</option>
-          <option value="ellipse">Ellipse</option>
-          <option value="rrect">Rounded rect</option>
-          <option value="diamond">Diamond</option>
-          <option value="triangle">Triangle</option>
-        </select></label>
-        <label id="pieceRLab" style="display:none">Corner R
-        <input type="number" id="pieceR" value="5" min="0.5" step="0.5"
-        > mm</label>
-        <button id="btnCutPiece" title="Cut the selected piece outline using the SVG cut power / feed / passes">Cut outline</button>
-        <span class="pos">image etches clip to the piece outline</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
     <h2>Log</h2>
     <div id="log"></div>
   </div>
-  </div><!-- /tab-prepare -->
+  </div><!-- /tab-jobs -->
 
-  <div id="tab-settings" class="tabpage" style="display:none">
+  <div id="tab-machine" class="tabpage" style="display:none">
 
   <div class="card">
     <h2>Manual control</h2>
@@ -2129,6 +2167,9 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     </details>
   </div>
 
+  </div><!-- /tab-machine -->
+
+  <div id="tab-setup" class="tabpage" style="display:none">
   <div class="card">
     <h2>Etch grid onto the board</h2>
     <div class="grp" style="margin-top:0">
@@ -2162,7 +2203,8 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
     patch to check how dark the burn is before committing to the full grid.</div>
     </details>
   </div>
-  </div><!-- /tab-settings -->
+  </div><!-- /tab-setup -->
+  </div><!-- /pages -->
 </main>
 <div id="setupOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);
  align-items:center;justify-content:center;z-index:10">
@@ -2505,6 +2547,7 @@ let pieceClip=null, drawMode=false, drawingNew=null, lastBoardPt=null;
 let imgCopies=[], imgSel=0, selP=new Set(), selI=new Set(), groupDrag=null;
 let svgDoc=null, svgLoops=[];
 const GPAD=30;
+let viewZoom=1;
 function gridParams(){return{
   spacing:parseFloat($('gridSpacing').value)||10,
   power_pct:parseFloat($('gridPower').value)||20,
@@ -2809,6 +2852,10 @@ function drawGrid(){
     vw=Math.max(vw,(maxx+GPAD)-vx0);
     vh=Math.max(vh,(H-miny)+GPAD-vy0);
   }
+  if(viewZoom!==1){
+    const cx=vx0+vw/2,cy=vy0+vh/2;
+    vw/=viewZoom;vh/=viewZoom;vx0=cx-vw/2;vy0=cy-vh/2;
+  }
   svg.setAttribute('viewBox',vx0+' '+vy0+' '+vw+' '+vh);
   let s='<rect x="0" y="0" width="'+W+'" height="'+H+
     '" fill="#d8c49e" stroke="#8f7f61" stroke-width="1"/>';
@@ -2832,12 +2879,32 @@ function drawGrid(){
       s+='<text x="3" y="'+(H-y+2.5)+'" font-size="7" fill="#6f6248">'+
         Math.round(y)+'</text>';
   }
-  for(x=0;x<=W+1e-6;x+=50)
-    s+='<text x="'+x+'" y="'+(H+16)+'" font-size="10" fill="#9aa4b2" '+
-      'text-anchor="middle">'+Math.round(x)+'</text>';
-  for(y=0;y<=H+1e-6;y+=50)
-    s+='<text x="-8" y="'+(H-y+3)+'" font-size="10" fill="#9aa4b2" '+
-      'text-anchor="end">'+Math.round(y)+'</text>';
+  // rulers: fixed-thickness bands on the top and left margins (like
+  // Atomstack Studio); a tick per grid spacing, a number every 50 mm.
+  const band=16/viewZoom,tk=band*0.4,f=1/viewZoom;
+  s+='<rect x="'+vx0+'" y="'+vy0+'" width="'+vw+'" height="'+band+
+    '" fill="#171a20"/>';
+  s+='<rect x="'+vx0+'" y="'+vy0+'" width="'+band+'" height="'+vh+
+    '" fill="#171a20"/>';
+  for(x=0;x<=W+1e-6;x+=sp){
+    const big=Math.abs(x/50-Math.round(x/50))<1e-6;
+    s+='<line x1="'+x+'" y1="'+(vy0+band)+'" x2="'+x+'" y2="'+
+      (vy0+band-(big?tk:tk*0.55))+'" stroke="#6b7484" '+
+      'stroke-width="'+(0.5*f)+'"/>';
+    if(big)s+='<text x="'+x+'" y="'+(vy0+band-tk-2*f)+'" font-size="'+
+      (8*f)+'" fill="#9aa4b2" text-anchor="middle">'+Math.round(x)+
+      '</text>';
+  }
+  for(y=0;y<=H+1e-6;y+=sp){
+    const big=Math.abs(y/50-Math.round(y/50))<1e-6;
+    s+='<line x1="'+(vx0+band)+'" y1="'+(H-y)+'" x2="'+
+      (vx0+band-(big?tk:tk*0.55))+'" y2="'+(H-y)+'" stroke="#6b7484" '+
+      'stroke-width="'+(0.5*f)+'"/>';
+    if(big)s+='<text transform="rotate(-90 '+(vx0+band-tk-2*f)+' '+
+      (H-y)+')" x="'+(vx0+band-tk-2*f)+'" y="'+(H-y)+'" font-size="'+
+      (8*f)+'" fill="#9aa4b2" text-anchor="middle">'+Math.round(y)+
+      '</text>';
+  }
   // head marker in board coordinates (y flipped: svg y grows downward)
   if(headBoard&&headBoard[0]>=-2&&headBoard[1]>=-2&&
      headBoard[0]<=W+2&&headBoard[1]<=H+2){
@@ -3975,14 +4042,16 @@ on('btnSetupClose',setupClose);
 function showTab(name){
   document.querySelectorAll('.tabbtn').forEach(b=>
     b.classList.toggle('active',b.dataset.tab===name));
-  $('tab-prepare').style.display=name==='prepare'?'grid':'none';
-  $('tab-settings').style.display=name==='settings'?'grid':'none';
+  ['design','jobs','machine','setup'].forEach(n=>{
+    const el=$('tab-'+n);
+    if(el)el.style.display=n===name?'grid':'none';});
   try{localStorage.setItem('atomstack-tab',name);}catch(e){}
 }
 document.querySelectorAll('.tabbtn').forEach(b=>{
   b.onclick=()=>showTab(b.dataset.tab);});
 try{const t=localStorage.getItem('atomstack-tab');
-  if(t==='prepare'||t==='settings')showTab(t);}catch(e){}
+  const m={prepare:'design',settings:'machine'},n=m[t]||t;
+  if(['design','jobs','machine','setup'].indexOf(n)>=0)showTab(n);}catch(e){}
 
 // ---------- job tabs (G-code job / Image etching share one card) ----------
 function showJobTab(name){
@@ -3997,6 +4066,19 @@ document.querySelectorAll('.subtabbtn').forEach(b=>{
   b.onclick=()=>showJobTab(b.dataset.jobtab);});
 try{const jt=localStorage.getItem('atomstack-jobtab');
   if(jt==='image'||jt==='svg')showJobTab(jt);}catch(e){}
+
+// ---------- zoom + global start ----------
+function syncZoom(){$('zoomPct').textContent=Math.round(viewZoom*100)+'%';
+  drawGrid();}
+on('zoomIn',()=>{viewZoom=Math.min(16,viewZoom*1.25);syncZoom();});
+on('zoomOut',()=>{viewZoom=Math.max(0.25,viewZoom/1.25);syncZoom();});
+on('zoomFit',()=>{viewZoom=1;syncZoom();});
+on('btnGo',()=>{
+  const vis=['gcode','image','svg'].filter(n=>
+    $('jobtab-'+n).style.display!=='none')[0]||'gcode';
+  const b=vis==='image'?$('btnImgEtch'):vis==='svg'?$('btnSvgCut'):
+    $('btnStart');
+  if(b&&!b.disabled)b.click();});
 
 // ---------- saved settings backup ----------
 async function loadSavedSettings(){
