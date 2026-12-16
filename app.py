@@ -1412,7 +1412,8 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
     # shape. clip = {shape, x, y, w, h, r} in the same work coordinates
     # the image placement uses (the UI converts board -> work).
     clip_shape = (clip or {}).get("shape") or "rect"
-    if clip_shape not in ("rect", "circle", "ellipse", "rrect"):
+    if clip_shape not in ("rect", "circle", "ellipse", "rrect",
+                          "diamond", "triangle"):
         clip_shape = "rect"
 
     def clip_xrange(y):
@@ -1434,6 +1435,19 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
             if abs(dy) >= 1.0:
                 return None
             hw = rx * math.sqrt(max(0.0, 1.0 - dy * dy))
+            return [ccx - hw, ccx + hw]
+        if clip_shape == "diamond":
+            dy = abs(y - ccy) / ry
+            if dy >= 1.0:
+                return None
+            hw = rx * (1.0 - dy)  # width tapers linearly to the tips
+            return [ccx - hw, ccx + hw]
+        if clip_shape == "triangle":
+            # apex at the top centre, full width along the bottom edge
+            t = (y - cy0) / ch    # 0 at the base, 1 at the apex
+            if t < 0.0 or t >= 1.0:
+                return None
+            hw = rx * (1.0 - t)
             return [ccx - hw, ccx + hw]
         # rrect: full width except inside the corner bands, where the
         # radius-r corner circles pull the edges in
@@ -1543,14 +1557,16 @@ def build_piece_outline_gcode(piece, power_pct=80.0, feed=300.0,
     piece = {x, y, w, h, shape, r} in work coordinates (the UI sends the
     piece through the same work-offset transform as every other job).
     rect and rrect trace lines and R-arcs; circle traces two half-circle
-    G2 arcs with I/J; ellipse is approximated with short line segments.
+    G2 arcs with I/J; ellipse is approximated with short line segments;
+    diamond and triangle trace straight-line polygons.
     passes repeats the closed loop. Returns (gcode_text, lines, est_min).
     """
     x = float(piece.get("x", 0)); y = float(piece.get("y", 0))
     w = max(1.0, float(piece.get("w", 10)))
     h = max(1.0, float(piece.get("h", 10)))
     shape = piece.get("shape") or "rect"
-    if shape not in ("rect", "circle", "ellipse", "rrect"):
+    if shape not in ("rect", "circle", "ellipse", "rrect",
+                     "diamond", "triangle"):
         shape = "rect"
     rr = max(0.0, min(float(piece.get("r") or 0), min(w, h) / 2.0))
     power_pct = max(0.0, min(100.0, float(power_pct)))
@@ -1609,6 +1625,20 @@ def build_piece_outline_gcode(piece, power_pct=80.0, feed=300.0,
             travel(cx + rad, cy)
             arc(cx - rad, cy, math.pi * rad, False, ij=(-rad, 0.0))
             arc(cx + rad, cy, math.pi * rad, False, ij=(rad, 0.0))
+    elif shape == "diamond":
+        cx, cy = x + w / 2.0, y + h / 2.0
+
+        def loop():
+            travel(cx, y + h)      # top tip
+            burn(x + w, cy); burn(cx, y); burn(x, cy)
+            burn(cx, y + h)        # close back at the top tip
+    elif shape == "triangle":
+        cx = x + w / 2.0           # apex on top, base on the bottom edge
+
+        def loop():
+            travel(cx, y + h)
+            burn(x + w, y); burn(x, y)
+            burn(cx, y + h)        # close back at the apex
     else:  # ellipse: Ramanujan-perimeter-seeded line approximation
         rx, ry = w / 2.0, h / 2.0
         cx, cy = x + rx, y + ry
@@ -2022,6 +2052,8 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
           <option value="circle">Circle</option>
           <option value="ellipse">Ellipse</option>
           <option value="rrect">Rounded rect</option>
+          <option value="diamond">Diamond</option>
+          <option value="triangle">Triangle</option>
         </select></label>
         <label id="pieceRLab" style="display:none">Corner R
         <input type="number" id="pieceR" value="5" min="0.5" step="0.5"
@@ -2731,6 +2763,15 @@ function pieceShapeTag(pc,H,attr,fill,stroke,sw,op,dash){
     return '<ellipse'+common+' cx="'+cx+'" cy="'+cy+'" rx="'+
       (pc.w/2).toFixed(2)+'" ry="'+(pc.h/2).toFixed(2)+'"/>';
   }
+  if(sh==='diamond'||sh==='triangle'){
+    const cx=(px+pc.w/2).toFixed(2),cy=(py+pc.h/2).toFixed(2);
+    const tp=py.toFixed(2),bt=(py+pc.h).toFixed(2);
+    const lf=px.toFixed(2),rt=(px+pc.w).toFixed(2);
+    const pts=(sh==='diamond')
+      ?cx+','+tp+' '+rt+','+cy+' '+cx+','+bt+' '+lf+','+cy
+      :cx+','+tp+' '+rt+','+bt+' '+lf+','+bt;
+    return '<polygon'+common+' points="'+pts+'"/>';
+  }
   const rx=(sh==='rrect'&&pc.r>0)?' rx="'+(Math.round(pc.r*100)/100)+
     '"':'';
   return '<rect'+common+' x="'+px+'" y="'+py+'" width="'+pc.w+
@@ -3133,7 +3174,8 @@ $('canvasFile').onchange=e=>{
         throw new Error('no pieces in this file');
       pieces=proj.pieces.map(p=>({x:Math.round(p.x||0),y:Math.round(p.y||0),
         w:Math.max(1,Math.round(p.w||10)),h:Math.max(1,Math.round(p.h||10)),
-        shape:(['rect','circle','ellipse','rrect'].indexOf(p.shape)>=0)?
+        shape:(['rect','circle','ellipse','rrect','diamond',
+        'triangle'].indexOf(p.shape)>=0)?
         p.shape:'rect',r:Math.max(0,parseFloat(p.r)||0)}));
       actIdx=Math.max(0,Math.min(parseInt(proj.act,10)||0,pieces.length-1));
       piece=pieces[actIdx];
@@ -4285,7 +4327,8 @@ class Handler(BaseHTTPRequestHandler):
                     "h": max(1.0, float(payload.get("h", 10))),
                     "shape": (payload.get("shape")
                               if payload.get("shape")
-                              in ("rect", "circle", "ellipse", "rrect")
+                              in ("rect", "circle", "ellipse", "rrect",
+                                  "diamond", "triangle")
                               else "rect"),
                     "r": max(0.0, min(float(payload.get("r") or 0),
                                       min(float(payload.get("w", 10)),
@@ -4304,7 +4347,8 @@ class Handler(BaseHTTPRequestHandler):
                         w = max(1.0, float(it.get("w", 10)))
                         h = max(1.0, float(it.get("h", 10)))
                         sh = it.get("shape")
-                        if sh not in ("rect", "circle", "ellipse", "rrect"):
+                        if sh not in ("rect", "circle", "ellipse", "rrect",
+                                      "diamond", "triangle"):
                             sh = "rect"
                         items.append({
                             "x": float(it.get("x", 0)),
