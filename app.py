@@ -158,9 +158,13 @@ class Grbl:
         cands = []
         if self.last_port:
             cands.append(self.last_port)
-        for cand in ("/dev/ttyUSB0", "/dev/ttyACM0"):
-            if cand not in cands:
-                cands.append(cand)
+        # The board can re-enumerate under a different number after an
+        # unplug or a power cycle, so probe every serial device, not
+        # just the usual ttyUSB0/ttyACM0.
+        for pat in ("/dev/ttyUSB*", "/dev/ttyACM*"):
+            for cand in sorted(glob.glob(pat)):
+                if cand not in cands:
+                    cands.append(cand)
         for port in cands:
             if not os.path.exists(port):
                 continue
