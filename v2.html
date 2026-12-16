@@ -1,0 +1,2695 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atomstack A5 Pro</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#14161a;--panel:#1e2228;--line:#2c323b;--fg:#e6e9ee;--dim:#9aa4b2;
+--acc:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line);
+display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:relative}
+.menu{position:absolute;left:16px;top:56px;z-index:50;background:var(--panel);
+border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;
+flex-direction:column;gap:2px;box-shadow:0 10px 26px rgba(0,0,0,.55);
+min-width:180px}
+.menu button{text-align:left;background:none;border:none;color:var(--fg);
+padding:9px 10px;border-radius:6px;font-size:13px}
+.menu button:hover{background:#2a313b}
+.menu[hidden]{display:none}
+.grp{margin-top:12px;border:1px solid var(--line);border-radius:8px;
+padding:10px 12px;background:#181c22}
+.grp-t{font-size:11px;color:var(--dim);text-transform:uppercase;
+letter-spacing:.06em;margin-bottom:8px;font-weight:600}
+.grp .row{gap:12px}
+.grp label{display:inline-flex;align-items:center;gap:6px;font-size:12px;
+color:var(--dim);white-space:nowrap}
+.grp input[type=number]{width:78px}
+.grp select{height:32px}
+details summary{color:var(--dim);font-size:12px;cursor:pointer}
+h1{font-size:17px;margin:0;font-weight:600}
+main{max-width:1280px;margin:0 auto;padding:18px;display:flex;gap:16px;
+align-items:flex-start}
+.rail{flex:0 0 86px;display:flex;flex-direction:column;gap:6px;
+background:var(--panel);border:1px solid var(--line);border-radius:10px;
+padding:8px;position:sticky;top:12px}
+.rail .railbtn{display:flex;flex-direction:column;align-items:center;
+gap:5px;background:none;border:1px solid transparent;color:var(--dim);
+border-radius:8px;padding:10px 2px;font-size:11px;font-weight:600}
+.rail .railbtn .ric{font-size:20px;line-height:1}
+.rail .railbtn:hover{background:#262c35}
+.rail .railbtn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.pages{flex:1;min-width:0}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;
+align-items:start}
+.sidecol{display:grid;gap:16px;align-content:start}
+.zoombar{margin-top:10px}
+@media (max-width:980px){.workspace{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{margin:0 0 12px;font-size:14px;color:var(--dim);text-transform:uppercase;
+letter-spacing:.06em}
+button{background:#2a313b;color:var(--fg);border:1px solid var(--line);border-radius:7px;
+padding:8px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#333c48}
+button.primary{background:var(--acc);border-color:var(--acc)}
+button.primary:hover{filter:brightness(1.1)}
+button.danger{background:#7f1d1d;border-color:#7f1d1d}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,input[type=number]{background:#12151a;color:var(--fg);border:1px solid var(--line);
+border-radius:7px;padding:8px}
+.status{font-family:ui-monospace,monospace;font-size:14px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600}
+.pill.idle{background:#14532d}.pill.run{background:#1e3a8a}.pill.alarm{background:#7f1d1d}
+.pill.off{background:#374151}
+.grid{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:start}
+.pos{font-family:ui-monospace,monospace;font-size:14px;color:var(--dim)}
+.progress{height:10px;background:#12151a;border-radius:99px;overflow:hidden;margin:10px 0}
+.progress>div{height:100%;background:var(--acc);width:0%;transition:width .2s}
+#log{background:#0d0f12;border:1px solid var(--line);border-radius:8px;height:160px;
+overflow-y:auto;padding:10px;font-family:ui-monospace,monospace;font-size:12px;
+white-space:pre-wrap;color:var(--dim)}
+#fileinfo{color:var(--dim);font-size:13px}
+input[type=range]{width:220px;vertical-align:middle}
+#gridWrap{position:relative;flex:1;min-width:0}
+.objwrap{display:flex;gap:12px;align-items:flex-start}
+.tree{width:100%;background:#101318;border:1px solid var(--line);
+ border-radius:8px;padding:8px;font-size:12px;min-height:160px;max-height:570px;
+ overflow-y:auto}
+.tree-t{font-size:10px;text-transform:uppercase;letter-spacing:.08em;
+ color:var(--dim);margin-bottom:6px}
+.tnode{padding:5px 6px;border-radius:6px;cursor:pointer;color:var(--fg);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
+.tnode:hover{background:#262c35}
+.tnode.sel{background:rgba(59,130,246,.25);outline:1px solid #3b82f6}
+.tnode.child{margin-left:16px}
+.tdim{color:var(--dim);font-size:10px}
+#gridSvg{width:100%;background:#101318;border:1px solid var(--line);
+border-radius:8px;touch-action:none;display:block}
+#pathCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tabbar{display:flex;gap:8px}
+.tabbtn{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
+.tabbtn:hover{background:#262c35}
+.tabbtn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabpage{display:grid;gap:16px;flex:1;min-width:0}
+ .subtabbar{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px}
+ .subtabbtn{background:var(--panel);border:1px solid var(--line);color:var(--dim);
+   padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+ .subtabbtn:hover{background:#262c35}
+ .subtabbtn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+/* ---- v2 layout experiment ---- */
+.hdrpos{white-space:nowrap}
+.hdrmat{display:flex;align-items:center;gap:8px}
+.matpanel{padding:12px 20px;background:#181c22;border-bottom:1px solid var(--line)}
+.matpanel[hidden]{display:none}
+.matpanel .card{max-width:1240px;margin:0 auto}
+.v2left{display:grid;gap:16px;align-content:start;min-width:0}
+.drawer{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:12px 16px;
+background:var(--panel);border-top:1px solid var(--line);
+box-shadow:0 -8px 24px rgba(0,0,0,.5)}
+.drawer[hidden]{display:none}
+#jogDrawer{left:auto;right:0;top:0;bottom:auto;width:250px;padding:14px;
+border-top:none;border-left:1px solid var(--line);
+box-shadow:-8px 0 24px rgba(0,0,0,.5)}
+#logDrawer .card{max-width:1240px;margin:0 auto}
+</style></head><body>
+<header>
+  <button id="btnFileMenu" type="button" title="File menu"
+  style="font-size:16px;line-height:1;padding:6px 12px">&#9776;</button>
+  <div id="fileMenu" class="menu" hidden>
+    <button id="btnSaveCanvas" type="button">Save project&hellip;</button>
+    <button id="btnLoadCanvas" type="button">Open project&hellip;</button>
+  </div>
+  <h1>Atomstack A5 Pro</h1>
+  <select id="portSel"></select>
+  <button id="btnConnect" class="primary">Connect</button>
+  <span id="statePill" class="pill off">disconnected</span>
+  <span class="hdrpos pos">M <span id="mpos">-</span> &middot; W <span
+  id="wpos">-</span></span>
+  <span class="hdrmat">
+    <select id="imgMaterial" style="width:190px"
+    title="global: preloads power, feed and detail for image etching and SVG cut"></select>
+    <span class="pos" id="matReadout">no material selected</span>
+    <button id="matToggle" type="button" title="Open or close the material editor">Edit</button>
+  </span>
+  <button id="btnGo" class="primary" title="Start the job on the active tab"
+  style="margin-left:auto">Start</button>
+  <button id="btnLogToggle" type="button" title="Show or hide the log">Log</button>
+  <button id="btnJogToggle" type="button" title="Show or hide the jog pad">Jog</button>
+</header>
+<div id="matPanel" class="matpanel" hidden>
+<div class="card">
+    <h2>Material &mdash; pick a material, edit here</h2>
+    <div class="grp" id="matEditor" style="display:none">
+      <div class="grp-t" id="matEditorTitle">Material settings</div>
+      <div class="row">
+        <label>Name <input type="text" id="matName" style="width:130px"
+        placeholder="e.g. my oak coaster"></label>
+        <label>Note <input type="text" id="matNote" style="width:240px"
+        placeholder="optional"></label>
+      </div>
+      <div class="row"><b style="font-size:12px">Image&nbsp;etch</b>
+        <label>Power <input type="number" id="matPower" min="5" max="100"
+        value="50"> %</label>
+        <label>Feed <input type="number" id="matFeed" min="1"
+        value="1500"> mm/min</label>
+        <label>Step <input type="number" id="matStep" min="0.05" max="1"
+        step="0.05" value="0.25"> mm</label>
+      </div>
+      <div class="row"><b style="font-size:12px">SVG&nbsp;cut</b>
+        <label>Power <input type="number" id="matCutPower" min="5" max="100"
+        value="" placeholder="opt"> %</label>
+        <label>Feed <input type="number" id="matCutFeed" min="1"
+        value="" placeholder="opt"> mm/min</label>
+        <label>Passes <input type="number" id="matCutPasses" min="1" max="20"
+        value="" placeholder="opt"> ×</label>
+      </div>
+      <div class="row">
+        <button id="matSave" type="button">Save material</button>
+        <button id="matDelete" type="button" style="display:none">Delete</button>
+        <span class="pos" id="matInfo"></span>
+      </div>
+    </div>
+    <details style="margin-top:12px">
+    <summary>What materials do</summary>
+    <div class="pos" style="margin-top:8px">Each material carries
+    separate <b>Image etch</b> settings (power, feed, line step) and
+    <b>SVG cut</b> settings (power, feed, passes) — the same material
+    etches and cuts at very different settings. Picking a material
+    preloads both; the editable fields apply to the next job
+    immediately. G-code jobs use the speeds and powers written in the
+    file itself. Built-in materials are never overwritten: tweaking one
+    and saving creates a new custom material. Values compiled Oct 2026
+    from community charts (bonnycreations.com A5 Pro, lumenlaser.app 5W)
+    — always test on scrap first.</div>
+    </details>
+  </div>
+</div>
+<main>
+  <nav class="rail">
+    <button class="tabbtn railbtn active" data-tab="design"
+    title="Canvas, pieces and position"><span class="ric">&#9638;</span>Design</button>
+    <button class="tabbtn railbtn" data-tab="jobs"
+    title="G-code, image etching and SVG cut"><span class="ric">&#9654;</span>Jobs</button>
+    <button class="tabbtn railbtn" data-tab="text"
+    title="Engrave or cut text"><span class="ric">A</span>Text</button>
+    <button class="tabbtn railbtn" data-tab="machine"
+    title="Jog, home, unlock"><span class="ric">&#10022;</span>Machine</button>
+    <button class="tabbtn railbtn" data-tab="setup"
+    title="Grid, workspace, backup"><span class="ric">&#9881;</span>Setup</button>
+  </nav>
+  <div class="pages">
+  <div id="tab-design" class="tabpage">
+  <div class="workspace">
+  <div class="v2left">
+
+  <div class="card">
+    <h2>Canvas</h2>
+    <div class="pos" id="offsetState" style="margin-bottom:10px">no offset &mdash;
+    g-code jobs start at board home (front-left)</div>
+    <div id="gridWrap">
+      <svg id="gridSvg" viewBox="0 0 100 100"></svg>
+      <canvas id="pathCanvas"></canvas>
+    </div>
+    <div class="row zoombar">
+      <button id="zoomOut" title="Zoom out">&#8722;</button>
+      <span class="pos" id="zoomPct" style="min-width:52px;text-align:center">100%</span>
+      <button id="zoomIn" title="Zoom in">+</button>
+      <button id="zoomFit" title="Fit the whole board">Fit</button>
+    </div>
+    <div class="grp">
+      <div class="grp-t">Piece offset</div>
+      <div class="row">
+        <label>Piece W <input type="number" id="pieceW" value="120" min="1"
+        > mm</label>
+        <label>H <input type="number" id="pieceH" value="90" min="1"
+        > mm</label>
+        <label>X <input type="number" id="pieceX" value="20" min="0"
+        > mm</label>
+        <label>Y <input type="number" id="pieceY" value="20" min="0"
+        > mm</label>
+        <button id="btnApplyOffset" class="primary">Apply piece offset</button>
+        <button id="btnClearOffset">Clear offset</button>
+        <span class="pos">drag the blue rectangle, or type exact values</span>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Workpieces</h2>
+    <div class="grp" style="margin-top:0">
+      <div class="row">
+        <button id="btnDrawPiece">Draw piece</button>
+        <button id="btnCopyPiece">Copy</button>
+        <button id="btnPastePiece">Paste</button>
+        <button id="btnDelPiece">Delete</button>
+        <button id="btnUndo" disabled title="Ctrl+Z">Undo</button>
+        <button id="btnRedo" disabled title="Ctrl+Y">Redo</button>
+        <input type="file" id="canvasFile" accept=".json,application/json"
+        style="display:none">
+        <span class="pos" id="piecesInfo">1 piece</span>
+      </div>
+      <div class="row">
+        <label>Shape
+        <select id="pieceShape" title="Outline shape of the selected piece">
+          <option value="rect">Rectangle</option>
+          <option value="circle">Circle</option>
+          <option value="ellipse">Ellipse</option>
+          <option value="rrect">Rounded rect</option>
+          <option value="diamond">Diamond</option>
+          <option value="triangle">Triangle</option>
+        </select></label>
+        <label id="pieceRLab" style="display:none">Corner R
+        <input type="number" id="pieceR" value="5" min="0.5" step="0.5"
+        > mm</label>
+        <button id="btnCutPiece" title="Cut the selected piece outline using the SVG cut power / feed / passes">Cut outline</button>
+        <span class="pos">image etches clip to the piece outline</span>
+      </div>
+      <div class="row" title="Ctrl-click pieces or image copies in the Objects list to select several">
+        <button id="btnAlignL" disabled title="Align the left edges of all selected pieces">Align L</button>
+        <button id="btnAlignR" disabled title="Align the right edges of all selected pieces">Align R</button>
+        <button id="btnAlignT" disabled title="Align the top edges of all selected pieces">Align T</button>
+        <button id="btnAlignB" disabled title="Align the bottom edges of all selected pieces">Align B</button>
+        <button id="btnFlipH" disabled title="Mirror the selected image copies left-to-right">Flip H</button>
+        <button id="btnFlipV" disabled title="Mirror the selected image copies top-to-bottom">Flip V</button>
+      </div>
+      <div class="row" title="These values replace the material's settings for this piece only">
+        <label><input type="checkbox" id="ovrOn"> Override for this piece</label>
+        <label>Etch % <input type="number" id="ovrEp" min="1" max="100" step="5" placeholder="-"></label>
+        <label>Etch feed <input type="number" id="ovrEf" min="1" step="100" placeholder="-"></label>
+        <label>Cut % <input type="number" id="ovrCp" min="1" max="100" step="5" placeholder="-"></label>
+        <label>Cut feed <input type="number" id="ovrCf" min="1" step="50" placeholder="-"></label>
+        <label>Cut passes <input type="number" id="ovrCn" min="1" step="1" placeholder="1"></label>
+      </div>
+    </div>
+  </div>
+  </div>
+  <div class="sidecol">
+  <div class="card"><h2>Objects</h2>
+    <div class="tree" id="objTree"></div></div>
+  <div class="card">
+    <h2>Position &amp; status</h2>
+    <div class="status" id="statusText">not connected</div>
+  </div>
+
+  </div><!-- /sidecol -->
+  </div><!-- /workspace -->
+  </div><!-- /tab-design -->
+
+  <div id="tab-jobs" class="tabpage" style="display:none">
+  <div class="card">
+    <div class="subtabbar">
+      <button class="subtabbtn active" data-jobtab="gcode">G-code job</button>
+      <button class="subtabbtn" data-jobtab="image">Image etching</button>
+      <button class="subtabbtn" data-jobtab="svg">SVG cut</button>
+    </div>
+    <div id="jobtab-gcode" class="jobtabpage">
+      <div class="grp" style="margin-top:10px">
+        <div class="grp-t">File &amp; transport</div>
+        <div class="row">
+          <input type="file" id="file" accept=".gcode,.nc,.gco,.txt">
+          <button id="btnStart" class="primary" disabled>Start</button>
+          <button id="btnPause" disabled>Pause</button>
+          <button id="btnResume" disabled>Resume</button>
+          <button id="btnClearPath" disabled>Clear path</button>
+        </div>
+        <div id="fileinfo" style="margin-top:8px">No file loaded</div>
+        <div id="pathInfo" class="pos" style="margin-top:4px"></div>
+      </div>
+      <div class="progress" style="margin-top:10px"><div id="progBar"></div></div>
+      <div id="progText" class="pos"></div>
+    </div>
+    <div id="jobtab-image" class="jobtabpage" style="display:none">
+      <div class="row" style="margin-top:10px">
+        <input type="file" id="imgFile"
+        accept="image/png,image/jpeg,image/gif,image/bmp,image/webp,image/tiff,.png,.jpg,.jpeg,.gif,.bmp,.webp,.tif,.tiff">
+        <span id="imgInfo" class="pos">no image loaded</span>
+      </div>
+      <div style="margin-top:10px"><canvas id="imgPrev" width="2" height="2"
+        style="max-width:100%;border:1px solid var(--line);border-radius:8px;
+        background:#101318"></canvas></div>
+      <div class="grp">
+        <div class="grp-t">Size &amp; placement</div>
+        <div class="row">
+          <label>Width <input type="number" id="imgW" value="120" min="5"
+          max="400"> mm</label>
+          <label>Height <input type="number" id="imgH" value="90" min="5"
+          max="400"> mm</label>
+          <label><input type="checkbox" id="imgLock" checked> lock aspect</label>
+          <label>X <input type="number" id="imgX" value="0" min="0"
+          max="400"> mm</label>
+          <label>Y <input type="number" id="imgY" value="0" min="0"
+          max="400"> mm</label>
+          <label>Detail <select id="imgStep">
+          <option value="0.5">0.5 mm (fast)</option>
+          <option value="0.25">0.25 mm</option>
+          <option value="0.15">0.15 mm</option>
+          <option value="0.1" selected>0.1 mm (photo)</option></select></label>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="grp-t">Tone</div>
+        <div class="row">
+          <label>Contrast <input type="range" id="imgContrast" min="0" max="100"
+          value="25" style="width:110px">
+          <span class="pos" id="imgContrastVal">25</span>%</label>
+          <label>Bright <input type="range" id="imgBrightness" min="0" max="60"
+          value="15" style="width:110px">
+          <span class="pos" id="imgBrightnessVal">15</span></label>
+          <label>Gamma <input type="number" id="imgGamma" value="1.0" min="0.5"
+          max="2.5" step="0.1"></label>
+          <label>Black pt <input type="range" id="imgBlack" min="0" max="50"
+          value="10" style="width:90px">
+          <span class="pos" id="imgBlackVal">10</span>%</label>
+          <label>White pt <input type="range" id="imgWhite" min="50" max="100"
+          value="100" style="width:90px">
+          <span class="pos" id="imgWhiteVal">100</span>%</label>
+          <label><input type="checkbox" id="imgInvert" checked>
+          invert (etch whites)</label>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="grp-t">Background</div>
+        <div class="row">
+          <label><input type="checkbox" id="imgBgRemove"> remove background</label>
+          <label>Tol <input type="range" id="imgBgTol" min="0" max="100"
+          value="25" style="width:110px">
+          <span class="pos" id="imgBgTolVal">25</span></label>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="grp-t">Erase tool</div>
+        <div class="row">
+          <button id="btnImgErase">Erase tool: off</button>
+          <label>Brush <input type="range" id="imgBrush" min="4" max="80"
+          value="24" style="width:110px">
+          <span class="pos" id="imgBrushVal">24</span> px</label>
+          <button id="btnImgMaskClear">Clear erase</button>
+          <span class="pos" id="imgMaskInfo"></span>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="grp-t">Burn</div>
+        <div class="row">
+          <label>Power <input type="number" id="imgPower" value="85" min="5"
+          max="100"> %</label>
+          <label>Feed <input type="number" id="imgFeed" value="1500" min="1"
+          > mm/min</label>
+          <label><input type="checkbox" id="imgBatch"> etch every copy</label>
+          <button id="btnImgPreview">Preview path</button>
+          <button id="btnImgReset">Reset values</button>
+          <button id="btnImgEtch" class="primary" disabled>Etch image</button>
+          <span class="pos" id="imgEst"></span>
+        </div>
+      </div>
+      <details style="margin-top:12px">
+      <summary>How it works &amp; tips</summary>
+      <div class="pos" style="margin-top:8px">The image is converted to
+      grayscale, then run through a tone pipeline (contrast, brightness,
+      black/white point, gamma) — the thumbnail shows exactly what will
+      burn. Raise the <b>black point</b> to cut faint haze and save time
+      (near 50% makes pure line art); raise <b>gamma</b> if mid-tones burn
+      too dark on wood. <b>Placement:</b> drag the purple rectangle on the
+      grid (or type X/Y) to put the image anywhere — e.g. the upper-right
+      corner of a large piece. With a piece offset applied it is measured
+      from the piece corner, otherwise from the board home corner.
+      <b>Background:</b> tick <b>Remove background</b> to skip the border
+      tone automatically (the image's edge pixels define it) and use
+      <b>Tol</b> to widen or narrow what counts as background — raise it
+      until faint edges around the subject stop burning. For anything the
+      automatic pass misses, turn on the <b>erase tool</b> and paint over
+      those areas on the thumbnail; erased regions never burn, and
+      <b>Clear erase</b> starts over.
+      Preview the path before etching.</div>
+      </details>
+    </div>
+    <div id="jobtab-svg" class="jobtabpage" style="display:none">
+    <div class="row">
+      <button id="btnSvgLoad" type="button">Open SVG…</button>
+      <input type="file" id="svgFile" accept=".svg,image/svg+xml"
+      style="display:none">
+      <span class="pos" id="svgInfo">no SVG loaded</span>
+    </div>
+    <div class="grp" style="margin-top:10px">
+      <div class="grp-t">Cut settings</div>
+      <div class="row">
+        <label>Width mm <input type="number" id="svgW" value="100" step="1"
+        min="1"></label>
+        <label>Passes <input type="number" id="svgPasses" value="1" min="1"
+        max="9"></label>
+        <label>Feed <input type="number" id="svgFeed" value="300" min="1"
+        > mm/min</label>
+        <label>Power <input type="number" id="svgPower" value="80" min="1"
+        max="100"> %</label>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="grp-t">Kerf &amp; placement</div>
+      <div class="row">
+        <label>Kerf <select id="svgKerfDir">
+          <option value="in">inside</option>
+          <option value="out">outside</option>
+          <option value="none">none</option>
+        </select>
+        <input type="number" id="svgKerf" value="0" step="0.05" min="0"
+        max="1"> mm</label>
+        <label>At x <input type="number" id="svgX" value="0" step="1"></label>
+        <label>y <input type="number" id="svgY" value="0" step="1"></label>
+        <button id="btnSvgCut" class="primary" type="button"
+        disabled>Cut SVG</button>
+        <span class="pos" id="svgEst"></span>
+      </div>
+    </div>
+    <details style="margin-top:12px">
+    <summary>How SVG cut works</summary>
+    <div class="pos" style="margin-top:8px">Open a vector file and it
+    is drawn on the grid in <b>teal</b> exactly where it will cut.
+    <b>Width</b> rescales the whole drawing; <b>kerf</b> offsets the
+    cut path inside or outside the outline so slide-fit joints come
+    out tight (a 5W diode kerf is ~0.15 mm — start at 0.07–0.1 mm per
+    side). With <b>etch every copy</b> ticked the same cut is repeated
+    on every image copy. Nothing starts until you press
+    <b>Cut SVG</b>.</div>
+    </details>
+    </div>
+  </div>
+
+  </div><!-- /tab-jobs -->
+
+  <div id="tab-machine" class="tabpage" style="display:none">
+
+  <div class="card">
+    <h2>Manual control</h2>
+    <div class="grp">
+      <div class="grp-t">Machine</div>
+      <div class="row">
+        <button id="btnZero" class="primary">Set home here</button>
+        <button id="btnGoHome">Go to home</button>
+        <button id="btnUnlock">Unlock ($X)</button>
+        <button id="btnReset">Soft reset</button>
+        <button id="btnKill" class="danger">Cancel job</button>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="grp-t">Workspace &amp; backup</div>
+      <div class="row">
+        <button id="btnSetup">Workspace setup</button>
+        <span id="wsInfo" class="pos"></span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnRestoreSettings">Restore board settings</button>
+        <span id="backupInfo" class="pos"></span>
+      </div>
+    </div>
+    <details style="margin-top:12px">
+    <summary>Home &amp; backup notes</summary>
+    <div class="pos" style="margin-top:8px">Set home here: move the head to the
+    front-left corner, then click.<br>
+    No endstops &mdash; GRBL can&rsquo;t see the head moved by hand. After moving
+    the head manually or restarting the laser, set home again.<br>
+    A backup of the board&rsquo;s own settings ($$), plus your saved home
+    position, piece offset and grid preferences, is kept in settings.json
+    and restored on startup. After a power loss the machine forgets where
+    the head is &mdash; jog to your reference corner and set home again;
+    the backup only restores the remembered numbers.</div>
+    </details>
+  </div>
+
+  </div><!-- /tab-machine -->
+
+
+  <div id="tab-setup" class="tabpage" style="display:none">
+  <div class="card">
+    <h2>Etch grid onto the board</h2>
+    <div class="grp" style="margin-top:0">
+      <div class="grp-t">Grid settings</div>
+      <div class="row">
+        <label>Spacing <input type="number" id="gridSpacing" value="10" min="1"
+        max="50"> mm</label>
+        <label>Power <input type="number" id="gridPower" value="20" min="1"
+        max="100"> %</label>
+        <label>Feed <input type="number" id="gridFeed" value="1500" min="1"
+        > mm/min</label>
+        <label>Major every <input type="number" id="gridMajor" value="50"
+        min="0"> mm</label>
+        <label><input type="checkbox" id="gridLabels" checked> Numbers</label>
+      </div>
+    </div>
+    <div class="grp">
+      <div class="grp-t">Run</div>
+      <div class="row">
+        <button id="btnDry">Dry run (laser off)</button>
+        <button id="btnTestPatch">Etch test patch</button>
+        <button id="btnGrid" class="primary">Etch grid</button>
+        <span class="pos" id="gridEst"></span>
+      </div>
+    </div>
+    <details style="margin-top:12px">
+    <summary>Notes</summary>
+    <div class="pos" style="margin-top:8px">The grid is etched from board home
+    (front-left corner): every 10&nbsp;mm, heavier every 50&nbsp;mm, plus a border
+    at the measured edges. Set home at the front-left corner first. Use the test
+    patch to check how dark the burn is before committing to the full grid.</div>
+    </details>
+  </div>
+  </div><!-- /tab-setup -->
+
+  <div id="tab-text" class="tabpage" style="display:none">
+  <div class="card">
+    <h2>Text</h2>
+    <div class="grp" style="margin-top:0">
+      <div class="row">
+        <label>Text <input type="text" id="txtText" value="Hello"
+        style="width:240px"></label>
+        <label>Font
+        <select id="txtFont" title="Installed TrueType fonts">
+          <option value="sans">Sans</option>
+          <option value="sans-bold">Sans bold</option>
+          <option value="serif">Serif</option>
+          <option value="serif-bold">Serif bold</option>
+          <option value="mono">Mono</option>
+          <option value="mono-bold">Mono bold</option>
+        </select></label>
+        <label>Size <input type="number" id="txtSize" value="20"
+        min="2" max="300" step="1"> mm</label>
+      </div>
+      <div class="row">
+        <label>X <input type="number" id="txtX" value="0" step="5">
+        mm</label>
+        <label>Y <input type="number" id="txtY" value="0" step="5">
+        mm</label>
+        <label>Power % <input type="number" id="txtPower" value="80"
+        min="1" max="100" step="5"></label>
+        <label>Feed <input type="number" id="txtFeed" value="300"
+        min="1" step="50"></label>
+        <label>Passes <input type="number" id="txtPasses" value="1"
+        min="1" step="1"></label>
+      </div>
+      <div class="row">
+        <button id="btnTxtPreview">Preview path</button>
+        <button id="btnTxtCut" class="primary">Cut text</button>
+        <span class="pos" id="txtInfo">TrueType outlines, flattened and
+        Y-flipped for the bed</span>
+      </div>
+    </div>
+  </div>
+  </div><!-- /tab-text -->
+  </div><!-- /pages -->
+</main>
+<div id="logDrawer" class="drawer" hidden>
+  <div class="card">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+<div id="jogDrawer" class="drawer" hidden>
+  <div class="grp-t">Jog</div>
+<div class="grp" style="margin-top:0">
+      <div class="grp-t">Jog</div>
+      <div class="row">
+        <label>Step <select id="step"><option>0.5</option><option selected>1</option>
+        <option>5</option><option>10</option></select> mm</label>
+        <label>Feed <input type="number" id="jogFeed" value="1000" min="1"
+        max="10000"> mm/min</label>
+      </div>
+      <div class="grid">
+        <span></span><button data-jog="0,1">▲</button><span></span>
+        <button data-jog="-1,0">◀</button>
+        <span></span>
+        <button data-jog="1,0">▶</button>
+        <span></span><button data-jog="0,-1">▼</button><span></span>
+      </div>
+    </div>
+</div>
+
+<div id="setupOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);
+ align-items:center;justify-content:center;z-index:10">
+ <div class="card" style="max-width:560px;width:92%;max-height:90vh;overflow-y:auto">
+   <h2>Workspace setup</h2>
+   <div id="setupBody" style="font-size:14px;line-height:1.55"></div>
+   <div class="row" style="margin-top:14px" id="setupBtns"></div>
+   <div class="row" style="margin-top:10px"><button id="btnSetupClose">Close</button></div>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let connected=false, job=null;
+function log(msg){const el=$('log');el.textContent+=msg+"\n";el.scrollTop=el.scrollHeight;
+  if(el.textContent.length>8000)el.textContent=el.textContent.slice(-8000);}
+async function api(path,body){
+  const isGet=(path==='status'||path==='ports'||path==='progress'||path==='workspace'||path==='piece'||path==='pieces'||path==='materials');
+  const opt=isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body||{})};
+  const r=await fetch('/api/'+path,opt);
+  const j=await r.json();
+  if(j.error)throw new Error(j.error);
+  return j;
+}
+// Busy guard: disable a button while its command is in flight so extra
+// clicks can't queue duplicate instructions. Restores prior disabled state.
+function tap(b,fn){
+  if(b.dataset.busy)return;
+  b.dataset.busy='1';b._wasDis=b.disabled;b.disabled=true;
+  Promise.resolve().then(fn).catch(()=>{}).finally(()=>{
+    delete b.dataset.busy;b.disabled=!!b._wasDis;});
+}
+function on(id,fn){const b=$(id);b.onclick=()=>tap(b,fn);}
+function setDis(id,v){const b=$(id);if(b&&!b.dataset.busy)b.disabled=v;}
+async function refreshPorts(){
+  try{const j=await api('ports');const sel=$('portSel');const cur=sel.value;
+    sel.innerHTML='';for(const p of j.ports){const o=document.createElement('option');
+      o.value=p.device;o.textContent=p.device+(p.description?' — '+p.description:'');
+      sel.appendChild(o);}
+    if(cur)[...sel.options].forEach(o=>{if(o.value===cur)sel.value=cur;});
+  }catch(e){}
+}
+async function doConnect(){
+  const btn=$('btnConnect');
+  try{
+    if(connected){await api('disconnect');}
+    else{await api('connect',{port:$('portSel').value});log('connected to '+$('portSel').value+'. If the laser was restarted or the head moved by hand, set home again.');
+      await loadWorkspace();
+      matLoad();
+      if(!$('wsInfo').dataset.set){setupOpen();}}
+  }catch(e){log('connect error: '+e.message);}
+  poll();
+}
+async function poll(){
+  try{
+    const j=await api('status');
+    connected=j.connected;
+    const pill=$('statePill');
+    pill.className='pill '+(connected?(j.state==='Idle'?'idle':j.state&&j.state.startsWith('Alarm')?'alarm':'run'):'off');
+    pill.textContent=connected?(j.state||'?'):'disconnected';
+    $('btnConnect').textContent=connected?'Disconnect':'Connect';
+    if(j.mpos)$('mpos').textContent=j.mpos.map(v=>v.toFixed(2)).join(', ');
+    if(j.wpos)$('wpos').textContent=j.wpos.map(v=>v.toFixed(2)).join(', ');
+    if(j.piece_offset!==undefined)updateOffsetState(j.piece_offset);
+    headBoard=(connected&&j.wpos)?
+      [j.wpos[0]+((j.piece_offset&&j.piece_offset[0])||0),
+       j.wpos[1]+((j.piece_offset&&j.piece_offset[1])||0)]:null;
+    drawGrid();
+
+    $('statusText').textContent=connected?(j.raw||''):'not connected';
+    job=await api('progress');
+    const pct=job.total?Math.round(100*job.done/job.total):0;
+    $('progBar').style.width=pct+'%';
+    $('progText').textContent=job.total?`${job.done}/${job.total} lines (${pct}%)`+
+      (job.running?(job.paused?' — paused':' — '+job.line):'')+(job.error?' — '+job.error:''):'';
+    setDis('btnStart',!connected||job.running||!fileLoaded);
+    setDis('btnPause',!job.running||job.paused);
+    setDis('btnResume',!job.running||!job.paused);
+  }catch(e){}
+  setTimeout(poll,600);
+}
+let fileLoaded=false;
+on('btnConnect',doConnect);
+document.querySelectorAll('[data-jog]').forEach(b=>{
+  b.onclick=()=>tap(b,async()=>{const[x,y]=b.dataset.jog.split(',').map(Number);
+    try{await api('jog',{x,y,step:parseFloat($('step').value),
+      feed:parseFloat($('jogFeed').value)});}catch(e){log('jog error: '+e.message);}});
+});
+on('btnZero',async()=>{try{await api('zero');log('home set at current position');}catch(e){log(e.message);}});
+on('btnGoHome',async()=>{try{await api('gotohome');log('moving to home (G0 X0 Y0, laser off)');}catch(e){log(e.message);}});
+on('btnUnlock',async()=>{try{const j=await api('unlock');log('unlock: '+j.result);}catch(e){log(e.message);}});
+on('btnReset',async()=>{try{await api('reset');log('soft reset sent');}catch(e){log(e.message);}});
+on('btnKill',async()=>{try{await api('cancel');log('job cancelled');}catch(e){log(e.message);}});
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{fileLoaded=true;
+    $('fileinfo').textContent=f.name+' ('+f.size.toLocaleString()+' bytes)';
+    window._gcode=r.result;loadToolpath(r.result);};r.readAsText(f);};
+on('btnStart',async()=>{try{await api('start',{gcode:window._gcode});log('job started');}
+  catch(e){log('start error: '+e.message);}});
+on('btnPause',async()=>{try{await api('pause');}catch(e){}});
+on('btnResume',async()=>{try{await api('resume');}catch(e){}});
+
+
+// ---------- g-code toolpath preview ----------
+let toolpath=null, offsetActive=false;
+function parseToolpath(text){
+  const segs=[];let x=0,y=0,abs=true,unit=1,laser=false,s=0;
+  let burnLen=0,travelLen=0,nBurn=0,nTravel=0,truncated=false;
+  let sMin=1e9,sMax=-1;
+  // Raster jobs at photo detail produce hundreds of thousands of runs
+  // (a 100x90mm etch at 0.1mm is ~160k+), so the cap has to be high
+  // enough not to silently clip the bottom half of the image.
+  const CAP=2000000;
+  const lines=String(text).split(/\r?\n/);
+  // nIdx counts non-comment lines exactly like the server's job lines,
+  // so each segment records the job progress index it belongs to and
+  // the burn overlay can reveal only what has been etched so far.
+  let nIdx=0;
+  for(const raw of lines){
+    const line=raw.replace(/\(.*?\)/g,' ').replace(/;.*$/,'').trim();
+    if(!line)continue;
+    const li=nIdx++;
+    const words=[];const re=/([A-Za-z])\s*(-?\d*\.?\d+)/g;let m;
+    while((m=re.exec(line)))words.push([m[1].toUpperCase(),parseFloat(m[2])]);
+    let motion=null,tX=null,tY=null,iX=null,iY=null,sWord=null,g92=false;
+    for(const[w,v]of words){
+      if(w==='G'){
+        if(Math.abs(v-91.1)<1e-9){abs=true;continue;}
+        const n=Math.round(v);
+        if(n===0||n===1||n===2||n===3)motion=n;
+        else if(n===90)abs=true;
+        else if(n===91)abs=false;
+        else if(n===20)unit=25.4;else if(n===21)unit=1;
+        else if(n===92)g92=true;
+      }else if(w==='M'){const n=Math.round(v);
+        if(n===3||n===4)laser=true;
+        else if(n===5)laser=false;
+      }else if(w==='S')sWord=v;
+      else if(w==='X')tX=v*unit;
+      else if(w==='Y')tY=v*unit;
+      else if(w==='I')iX=v*unit;
+      else if(w==='J')iY=v*unit;
+    }
+    if(sWord!=null)s=sWord;
+    if(g92){if(tX!=null)x=tX;if(tY!=null)y=tY;}
+    const burn=laser&&s>0&&motion!==0;
+    const push=(nx,ny)=>{
+      if(truncated||segs.length>=CAP){truncated=true;return;}
+      const len=Math.hypot(nx-x,ny-y);
+      if(len<1e-9)return;
+      segs.push({x1:x,y1:y,x2:nx,y2:ny,burn:burn,s:burn?s:0,li:li});
+      if(burn){burnLen+=len;nBurn++;
+        if(s<sMin)sMin=s;if(s>sMax)sMax=s;}
+      else{travelLen+=len;nTravel++;}
+    };
+    if(motion===0||motion===1){
+      const nx=(tX!=null)?(abs?tX:x+tX):x;
+      const ny=(tY!=null)?(abs?tY:y+tY):y;
+      push(nx,ny);x=nx;y=ny;
+    }else if(motion===2||motion===3){
+      const nx=(tX!=null)?(abs?tX:x+tX):x;
+      const ny=(tY!=null)?(abs?tY:y+tY):y;
+      const cx=x+(iX||0),cy=y+(iY||0);
+      const r=Math.hypot(x-cx,y-cy);
+      if(r>1e-9){
+        const a0=Math.atan2(y-cy,x-cx);
+        const a1=Math.atan2(ny-cy,nx-cx);
+        let sweep=motion===3?(a1-a0):(a0-a1);
+        sweep=sweep%(Math.PI*2);if(sweep<0)sweep+=Math.PI*2;
+        if(sweep<1e-9)sweep=Math.PI*2;
+        const n=Math.max(2,Math.min(256,
+          Math.ceil(sweep/(2*Math.acos(Math.max(-1,1-0.05/r))))));
+        const dir=motion===3?1:-1;
+        for(let k=1;k<=n;k++){
+          const a=a0+dir*sweep*k/n;
+          push(cx+r*Math.cos(a),cy+r*Math.sin(a));
+        }
+        x=nx;y=ny;
+      }else{x=nx;y=ny;}
+    }
+  }
+  if(!segs.length)return null;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const g of segs){
+    if(g.x1<x0)x0=g.x1;if(g.y1<y0)y0=g.y1;
+    if(g.x2>x1)x1=g.x2;if(g.y2>y1)y1=g.y2;
+  }
+  return{segs:segs,bbox:[x0,y0,x1,y1],burnLen:burnLen,travelLen:travelLen,
+    nBurn:nBurn,nTravel:nTravel,truncated:truncated,
+    sMin:nBurn?sMin:0,sMax:nBurn?sMax:0};
+}
+function loadToolpath(text){
+  try{toolpath=parseToolpath(text);}
+  catch(e){toolpath=null;log('preview parse error: '+e.message);}
+  setDis('btnClearPath',!toolpath);
+  updatePathInfo();drawGrid();
+}
+function updatePathInfo(){
+  const el=$('pathInfo');
+  if(!toolpath){el.textContent='';return;}
+  const t=toolpath,b=t.bbox;
+  const w=(b[2]-b[0]).toFixed(1),h=(b[3]-b[1]).toFixed(1);
+  const sw=a=>'<span style="display:inline-block;width:11px;height:11px;'+
+    'border-radius:2px;background:rgba(40,28,20,'+a+');border:1px solid #555;'+
+    'vertical-align:-1px"></span>';
+  el.innerHTML=sw(0.25)+sw(0.55)+sw(0.9)+' burn preview'+
+    (t.nBurn?' (power S'+Math.round(t.sMin)+'&ndash;S'+Math.round(t.sMax)+
+    ', light&thinsp;&rarr;&thinsp;dark = weak&thinsp;&rarr;&thinsp;strong)':'')+
+    ': '+t.nBurn+' segments, '+(t.burnLen/1000).toFixed(2)+' m &nbsp; '+
+    '<span style="color:#8b93a1">&#9476;&#9476;</span> travel: '+t.nTravel+
+    ' &nbsp; size: '+w+' &times; '+h+' mm'+
+    (t.truncated?' <b>(preview truncated)</b>':'')+
+    (offsetActive?' &mdash; shown at piece offset':'');
+}
+on('btnClearPath',()=>{toolpath=null;setDis('btnClearPath',true);
+  updatePathInfo();drawGrid();});
+// map laser power (S value, 0..1000 scale) to a burn look: faint grey at
+// low power, near-black scorch at full power, wider kerf at higher power.
+// Drawn per-segment on a canvas overlay so repeated passes accumulate darker.
+function burnStyle(s){
+  const p=Math.max(0,Math.min(1,(s||0)/1000));
+  return{r:40,g:28,b:20,a:0.10+0.90*p,w:0.35+0.95*p};
+}
+function burnCtx(){
+  const cv=$('pathCanvas');
+  if(!cv||!cv.getContext)return null;
+  return cv.getContext('2d');
+}
+function clearBurnCanvas(){
+  const cv=$('pathCanvas');const ctx=burnCtx();
+  if(!ctx)return;
+  ctx.clearRect(0,0,cv.width||0,cv.height||0);
+}
+// Row pitch of a raster toolpath: median gap between distinct burn Y
+// values. Raster rows sit exactly one `step` apart, so this recovers the
+// step in mm without the parser knowing it. 0 = not a raster job.
+function burnPitch(){
+  const u={};
+  for(const g of toolpath.segs)
+    if(g.burn)u[Math.round(g.y1*100)/100]=1;
+  const ys=Object.keys(u).map(Number).sort((a,b)=>a-b);
+  if(ys.length<2)return 0;
+  const d=[];
+  for(let i=1;i<ys.length;i++)d.push(ys[i]-ys[i-1]);
+  d.sort((a,b)=>a-b);
+  return d[d.length>>1];
+}
+function drawBurnCanvas(vx0,vy0,vw,vh,ox,oy,H){
+  const cv=$('pathCanvas');const ctx=burnCtx();
+  if(!ctx)return;
+  const svg=$('gridSvg');
+  const box=(svg.getBoundingClientRect)?svg.getBoundingClientRect():
+    {width:760,height:570};
+  const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1;
+  const cw=Math.max(1,Math.round((box.width||760)*dpr));
+  const ch=Math.max(1,Math.round((box.height||570)*dpr));
+  if(cv.width!==cw)cv.width=cw;
+  if(cv.height!==ch)cv.height=ch;
+  ctx.clearRect(0,0,cw,ch);
+  if(!toolpath||!toolpath.segs.length)return;
+  const kx=cw/vw,ky=ch/vh;
+  const pitch=burnPitch();
+  // While a job runs, reveal only the segments already executed, so
+  // the overlay shows what has been etched so far instead of the
+  // finished picture. Outside a job the full preview stays.
+  const cut=(job&&job.running&&typeof job.done==='number')?job.done:Infinity;
+  if(pitch>0){
+    // Raster job: each screen pixel samples exactly ONE source cell.
+    // Painting row-by-row instead merges ~8 matrix rows into every
+    // screen pixel at photo detail, and the serpentine mirror shifts
+    // odd rows horizontally — so light wedges got overwritten by the
+    // dark background of the mirrored neighbour rows and the whole
+    // etch read as one uniform haze. Per-pixel inverse mapping makes
+    // the preview's tone equal the source's tone exactly.
+    let minx=1e9,maxx=-1e9,maxy=-1e9,miny=1e9;
+    for(const g of toolpath.segs){
+      if(!g.burn)continue; // bbox of the WHOLE job: geometry stays fixed
+      if(g.x1+ox<minx)minx=g.x1+ox;
+      if(g.x2+ox>maxx)maxx=g.x2+ox;
+      if(g.y1+oy<miny)miny=g.y1+oy;
+      if(g.y2+oy>maxy)maxy=g.y2+oy;
+    }
+    const wM=Math.max(pitch,maxx-minx),hM=Math.max(pitch,maxy-miny);
+    const colsN=Math.round(wM/pitch),rowsN=Math.round(hM/pitch);
+    const cellA=new Map(); // r*colsN+c -> alpha 0..255
+    for(const g of toolpath.segs){
+      if(!g.burn||g.li>cut)continue;
+      const a=Math.round(burnStyle(g.s).a*255);
+      const r=Math.max(0,Math.min(rowsN-1,
+        Math.round((maxy-(g.y1+oy))/pitch-0.5)));
+      const xa=Math.min(g.x1,g.x2)+ox,xb=Math.max(g.x1,g.x2)+ox;
+      const ca=Math.round((xa-minx)/pitch),cb=Math.round((xb-minx)/pitch);
+      for(let c=Math.max(0,ca);c<Math.min(colsN,cb);c++)cellA.set(r*colsN+c,a);
+    }
+    const st0=burnStyle(500);
+    const img=ctx.createImageData(cw,ch);
+    const d=img.data;
+    for(let py=0;py<ch;py++){
+      const by=H-vy0-py/ky; // board y of this pixel row
+      const r=Math.floor((maxy-by)/pitch);
+      if(r<0||r>=rowsN)continue;
+      let i=py*cw*4;
+      for(let px=0;px<cw;px++,i+=4){
+        const bx=px/kx+vx0;
+        const c=Math.floor((bx-minx)/pitch);
+        if(c<0||c>=colsN)continue;
+        const a=cellA.get(r*colsN+c);
+        if(a){d[i]=st0.r;d[i+1]=st0.g;d[i+2]=st0.b;d[i+3]=a;}
+      }
+    }
+    ctx.putImageData(img,0,0);
+    return;
+  }
+  ctx.lineCap='round';
+  for(const g of toolpath.segs){
+    if(!g.burn||g.li>cut)continue;
+    const st=burnStyle(g.s);
+    ctx.strokeStyle='rgba('+st.r+','+st.g+','+st.b+','+st.a.toFixed(3)+')';
+    ctx.lineWidth=Math.max(0.7,st.w*kx);
+    ctx.beginPath();
+    ctx.moveTo((g.x1+ox-vx0)*kx,(H-g.y1-oy-vy0)*ky);
+    ctx.lineTo((g.x2+ox-vx0)*kx,(H-g.y2-oy-vy0)*ky);
+    ctx.stroke();
+  }
+}
+window.addEventListener('resize',()=>drawGrid());
+
+// ---------- board grid & workpiece ----------
+let boardWs=null, headBoard=null, dragging=false, dragOff=[0,0];
+let resizing=null; // {h:'tl|tr|bl|br', fx, fy} while a corner is dragged
+let draggingImg=false, dragOffImg=[0,0];
+// Multi-piece canvas: `piece` always aliases the selected piece so all
+// existing offset/placement code keeps working untouched.
+let pieces=[{x:20,y:20,w:120,h:90}], actIdx=0;
+let piece=pieces[0];
+let pieceClip=null, drawMode=false, drawingNew=null, lastBoardPt=null;
+// Image copies: each entry is the board-space top-left of one placement
+// of the uploaded image. selP/selI hold selected piece/copy indices so
+// whole groups can be moved, copied and pasted together.
+let imgCopies=[], imgSel=0, selP=new Set(), selI=new Set(), groupDrag=null;
+let svgDoc=null, svgLoops=[];
+const GPAD=30;
+let viewZoom=1;
+function gridParams(){return{
+  spacing:parseFloat($('gridSpacing').value)||10,
+  power_pct:parseFloat($('gridPower').value)||20,
+  feed:parseFloat($('gridFeed').value)||1500,
+  major_every:parseFloat($('gridMajor').value)||0,
+  labels:$('gridLabels').checked};}
+function readPieceInputs(){
+  const w=Math.max(1,parseFloat($('pieceW').value)||1);
+  const h=Math.max(1,parseFloat($('pieceH').value)||1);
+  let x=Math.round(parseFloat($('pieceX').value)||0);
+  let y=Math.round(parseFloat($('pieceY').value)||0);
+  const W=boardWs?boardWs.x_max:1e9,H=boardWs?boardWs.y_max:1e9;
+  x=Math.max(0,Math.min(x,Math.max(0,W-1)));
+  y=Math.max(0,Math.min(y,Math.max(0,H-1)));
+  // keep the pieces list in sync with the boxes, not just the alias
+  const sh=($('pieceShape')&&$('pieceShape').value)||'rect';
+  const rr=Math.max(0.5,parseFloat($('pieceR').value)||5);
+  const prevOv=(actIdx>=0&&actIdx<pieces.length&&pieces[actIdx])?
+    (pieces[actIdx].ovr||null):null;
+  const p={x,y,w,h,shape:sh,
+    r:sh==='rrect'?Math.min(rr,Math.min(w,h)/2):0,ovr:prevOv};
+  if(actIdx<0||actIdx>=pieces.length){pieces.push(p);actIdx=pieces.length-1;}
+  else pieces[actIdx]=p;
+  return p;
+}
+function syncPieceInputs(){
+  if(!piece)return;
+  $('pieceW').value=Math.round(piece.w);$('pieceH').value=Math.round(piece.h);
+  $('pieceX').value=Math.round(piece.x);$('pieceY').value=Math.round(piece.y);
+  const sh=piece.shape||'rect';
+  if($('pieceShape'))$('pieceShape').value=sh;
+  if($('pieceR'))$('pieceR').value=Math.round((piece.r||5)*10)/10;
+  const rl=$('pieceRLab');if(rl)rl.style.display=sh==='rrect'?'':'none';
+  const o=piece.ovr||null;
+  if($('ovrOn'))$('ovrOn').checked=!!o;
+  if($('ovrEp'))$('ovrEp').value=o&&o.ep!=null?o.ep:'';
+  if($('ovrEf'))$('ovrEf').value=o&&o.ef!=null?o.ef:'';
+  if($('ovrCp'))$('ovrCp').value=o&&o.cp!=null?o.cp:'';
+  if($('ovrCf'))$('ovrCf').value=o&&o.cf!=null?o.cf:'';
+  if($('ovrCn'))$('ovrCn').value=o&&o.cn!=null?o.cn:'';
+}
+// ---- multi-piece canvas helpers ----
+function setAct(i){
+  if(!pieces.length){piece=null;actIdx=-1;updPiecesInfo();drawGrid();
+    savePieces();return;}
+  actIdx=Math.max(0,Math.min(i,pieces.length-1));
+  piece=pieces[actIdx];syncPieceInputs();updPiecesInfo();drawGrid();
+  savePieces();
+}
+function updPiecesInfo(){
+  const el=$('piecesInfo');if(!el)return;
+  el.textContent=pieces.length+' piece'+(pieces.length>1?'s':'')+
+    ' · '+(imgName?imgCopies.length+' image '+
+    (imgCopies.length>1?'copies':'copy'):'no image yet');
+  const d=$('btnDelPiece');if(d)d.disabled=false;
+  const many=selP.size>1;
+  ['btnAlignL','btnAlignR','btnAlignT','btnAlignB'].forEach(id=>{
+    const b=$(id);if(b)b.disabled=!many;});
+  const anyI=selI.size>0;
+  ['btnFlipH','btnFlipV'].forEach(id=>{
+    const b=$(id);if(b)b.disabled=!anyI;});
+}
+function savePieces(){
+  try{api('pieces',{pieces:pieces.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,
+    shape:p.shape||'rect',r:p.r||0,ovr:p.ovr||null})),
+    imgCopies:imgCopies.map(c=>({x:c.x,y:c.y,mx:!!c.mx,my:!!c.my}))})
+    .catch(()=>{});}catch(e){}
+}
+// ---- undo / redo: snapshot the layout before each edit ----
+let undoStack=[],redoStack=[],editFocus=null,dragUndoSnap=null;
+function snapState(){return JSON.stringify({
+  p:pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
+    shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null})),
+  c:imgCopies.map(q=>({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my})),a:actIdx,s:imgSel});}
+function pushUndo(s){undoStack.push(s);
+  if(undoStack.length>60)undoStack.shift();
+  redoStack.length=0;updUndoBtns();}
+function pushUndoNow(){pushUndo(snapState());}
+function applySnap(js){const o=JSON.parse(js);
+  pieces.splice(0,pieces.length);
+  o.p.forEach(q=>pieces.push({x:q.x,y:q.y,w:q.w,h:q.h,
+    shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null}));
+  imgCopies.splice(0,imgCopies.length);
+  o.c.forEach(q=>imgCopies.push({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my}));
+  actIdx=pieces.length?Math.max(0,Math.min(o.a,pieces.length-1)):-1;
+  imgSel=imgCopies.length?Math.max(0,Math.min(o.s,imgCopies.length-1)):0;
+  piece=pieces.length?pieces[actIdx]:null;
+  selP.clear();selI.clear();
+  syncPieceInputs();if(imgName)syncImgInputs();
+  updPiecesInfo();drawGrid();savePieces();}
+function doUndo(){if(!undoStack.length)return;
+  redoStack.push(snapState());applySnap(undoStack.pop());updUndoBtns();}
+function doRedo(){if(!redoStack.length)return;
+  undoStack.push(snapState());applySnap(redoStack.pop());updUndoBtns();}
+function updUndoBtns(){const u=$('btnUndo'),r=$('btnRedo');
+  if(u)u.disabled=!undoStack.length;
+  if(r)r.disabled=!redoStack.length;}
+// text-box edits: remember the state on focus, commit it on change
+['pieceW','pieceH','pieceX','pieceY','imgX','imgY'].forEach(id=>{
+  $(id).onfocus=()=>{editFocus=snapState();};
+  $(id).onchange=()=>{
+    if(editFocus&&editFocus!==snapState())pushUndo(editFocus);
+    editFocus=null;};
+});
+// ---- object tree (left of the workspace grid) ----
+// Shows every workpiece; an uploaded image appears as a child of the
+// piece it sits on (its top-left falls inside the piece rectangle).
+// Copies not on any piece are grouped under "Images off-piece".
+function pieceOfImg(c){
+  for(let i=0;i<pieces.length;i++){const p=pieces[i];
+    if(c.x>=p.x-1&&c.x<=p.x+p.w+1&&c.y>=p.y-1&&c.y<=p.y+p.h+1)return i;}
+  return -1;}
+function renderTree(){
+  const t=$('objTree');if(!t)return;
+  const kids=[];  // piece index -> array of image copy indices
+  pieces.forEach((p,i)=>kids[i]=[]);
+  const off=[];
+  if(imgName)imgCopies.forEach((c,i)=>{
+    const pi=pieceOfImg(c);
+    if(pi>=0)kids[pi].push(i);else off.push(i);});
+  let s='<div class="tree-t">Objects</div>';
+  const row=(kind,i,label,sel)=>
+    '<div class="tnode'+(kind==='i'?' child':'')+
+    (sel?' sel':'')+'" data-kind="'+kind+'" data-i="'+i+
+    '" title="'+label.replace(/"/g,'&quot;')+'">'+label+'</div>';
+  pieces.forEach((p,i)=>{
+    const sel=selP.has(i)||(selP.size===0&&selI.size>0&&
+      kids[i].some(j=>selI.has(j)));
+    const shp=(p.shape&&p.shape!=='rect')?
+      ' '+(p.shape==='rrect'?'rounded':p.shape):'';
+    s+=row('p',i,'▸ Piece '+(i+1)+shp+
+      (p.ovr?' <span class="tdim">ovr</span>':'')+
+      ' <span class="tdim">'+Math.round(p.w)+'×'+Math.round(p.h)+
+      '</span>',sel);
+    kids[i].forEach(j=>{
+      s+=row('i',j,'🖼 image copy '+(j+1)+
+        ((imgCopies[j].mx)?' ⇄':'')+((imgCopies[j].my)?' ⇅':''),
+        selI.has(j));});});
+  if(off.length){
+    s+=row('p',-1,'🖼 Images off-piece <span class="tdim">'+
+      off.length+'</span>',selI.size>0&&off.some(j=>selI.has(j)));
+    off.forEach(j=>{
+      s+=row('i',j,'🖼 image copy '+(j+1)+
+        ((imgCopies[j].mx)?' ⇄':'')+((imgCopies[j].my)?' ⇅':''),
+        selI.has(j));});}
+  t.innerHTML=s;}
+// Click a tree row: piece -> select the piece; image -> select the
+// copy; ctrl-click a piece -> piece plus every image copy on it.
+function treeClick(kind,i,ctrl){
+  if(kind==='p'){
+    if(i<0)return;               // header row for off-piece images
+    if(ctrl){
+      selP.add(i);setAct(i);
+      imgCopies.forEach((c,j)=>{if(pieceOfImg(c)===i)selI.add(j);});
+      const first=imgCopies.findIndex(c=>pieceOfImg(c)===i);
+      if(first>=0)imgSel=first;
+    }else{
+      selP.clear();selI.clear();selP.add(i);setAct(i);}
+  }else{
+    if(ctrl){selI.add(i);imgSel=i;}
+    else{selP.clear();selI.clear();selI.add(i);imgSel=i;}
+    syncImgInputs();
+  }
+  drawGrid();}
+$('objTree').addEventListener('click',ev=>{
+  const n=ev.target.closest('.tnode');if(!n)return;
+  treeClick(n.dataset.kind,parseInt(n.dataset.i,10),
+    !!(ev.ctrlKey||ev.metaKey));});
+// ---- work items: board<->work conversions, selection, group ops ----
+function boardFromWork(x,y){
+  const ox=offsetActive&&piece?piece.x:0,oy=offsetActive&&piece?piece.y:0;
+  return[Math.round((x+ox)*10)/10,Math.round((y+oy)*10)/10];}
+function workFromBoard(x,y){
+  const ox=offsetActive&&piece?piece.x:0,oy=offsetActive&&piece?piece.y:0;
+  return[Math.round((x-ox)*10)/10,Math.round((y-oy)*10)/10];}
+function imgSize(){return{w:parseFloat($('imgW').value)||0,
+  h:parseFloat($('imgH').value)||0};}
+// The X/Y boxes always show the selected copy, in work coordinates.
+function syncImgInputs(){
+  const c=imgCopies[imgSel];if(!c)return;
+  const p=workFromBoard(c.x,c.y);
+  $('imgX').value=p[0];$('imgY').value=p[1];}
+function writeImgInputsToSel(){
+  const c=imgCopies[imgSel];if(!c)return;
+  const p=boardFromWork(parseFloat($('imgX').value)||0,
+    parseFloat($('imgY').value)||0);
+  c.x=p[0];c.y=p[1];}
+// Press an item: plain click selects it alone; shift-click toggles it
+// into/out of the group; clicking inside an existing group keeps the
+// whole group selected so it can be dragged together.
+function pressSelect(kind,i,ev){
+  if(ev&&(ev.shiftKey||ev.ctrlKey||ev.metaKey)){
+    if(kind==='p'){if(selP.has(i))selP.delete(i);else selP.add(i);}
+    else{if(selI.has(i))selI.delete(i);else selI.add(i);imgSel=i;}
+  }else{
+    const s=kind==='p'?selP:selI;
+    const inGroup=s.has(i)&&(selP.size+selI.size>1);
+    if(!inGroup){
+      selP.clear();selI.clear();
+      if(kind==='p')selP.add(i);else{selI.add(i);imgSel=i;}
+    }}
+  syncImgInputs();drawGrid();}
+function startGroupDrag(p,ev){
+  const items=[];
+  for(const i of selP){const q=pieces[i];
+    items.push({o:q,x:q.x,y:q.y,w:q.w,h:q.h});}
+  for(const i of selI){const c=imgCopies[i];const sz=imgSize();
+    items.push({o:c,x:c.x,y:c.y,w:sz.w,h:sz.h});}
+  groupDrag={bx:p[0],by:p[1],items:items};
+  dragUndoSnap=snapState();
+  if(ev)ev.preventDefault();}
+function copySelection(){
+  const items=[];let ax=0,ay=0;
+  if(selP.size){const p=pieces[selP.values().next().value];ax=p.x;ay=p.y;}
+  else if(selI.size){const c=imgCopies[selI.values().next().value];
+    ax=c.x;ay=c.y;}
+  else if(piece){ax=piece.x;ay=piece.y;
+    items.push({kind:'p',dx:0,dy:0,w:piece.w,h:piece.h,
+      shape:piece.shape||'rect',r:piece.r||0});}
+  for(const i of selP){const p=pieces[i];
+    items.push({kind:'p',dx:p.x-ax,dy:p.y-ay,w:p.w,h:p.h,
+      shape:p.shape||'rect',r:p.r||0});}
+  for(const i of selI){const c=imgCopies[i];
+    items.push({kind:'i',dx:c.x-ax,dy:c.y-ay,mx:!!c.mx,my:!!c.my});}
+  pieceClip={items:items};
+  log('copied '+items.length+' item(s) — Ctrl+V or Paste to place');}
+// Paste the clipboard group with its anchor point at (x,y), clamped.
+function pasteClipAt(x,y){
+  if(!pieceClip||!pieceClip.items||!pieceClip.items.length)return;
+  pushUndoNow();
+  const nP=[],nI=[];
+  for(const it of pieceClip.items){
+    const sz=it.kind==='p'?{w:it.w,h:it.h}:imgSize();
+    let px=Math.max(0,Math.round(x+it.dx)),
+        py=Math.max(0,Math.round(y+it.dy));
+    if(boardWs){
+      px=Math.min(px,Math.max(0,boardWs.x_max-sz.w));
+      py=Math.min(py,Math.max(0,boardWs.y_max-sz.h));}
+    if(it.kind==='p'){pieces.push({x:px,y:py,w:it.w,h:it.h,
+      shape:it.shape||'rect',r:it.r||0});
+      nP.push(pieces.length-1);}
+    else{imgCopies.push({x:px,y:py,mx:!!it.mx,my:!!it.my});
+      nI.push(imgCopies.length-1);}}
+  selP=new Set(nP);selI=new Set(nI);
+  if(nI.length)imgSel=nI[nI.length-1];
+  if(nP.length){actIdx=nP[0];piece=pieces[actIdx];syncPieceInputs();}
+  syncImgInputs();updPiecesInfo();drawGrid();savePieces();}
+function updateOffsetState(po){
+  offsetActive=!!(po&&po.length>=2);
+  const el=$('offsetState');
+  if(po&&po.length>=2){
+    el.textContent='piece offset ACTIVE: ('+fmt1(po[0])+', '+fmt1(po[1])+
+      ') — g-code (0,0) is the piece corner';
+    el.style.color='var(--warn)';
+  }else{
+    el.textContent='no offset — g-code jobs start at board home (front-left)';
+    el.style.color='var(--dim)';
+  }
+}
+function svgToBoard(ev){
+  const svg=$('gridSvg');
+  const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;
+  const m=svg.getScreenCTM();if(!m)return[0,0];
+  const p=pt.matrixTransform(m.inverse());
+  return[p.x,(boardWs?boardWs.y_max:0)-p.y];
+}
+// SVG tag for a piece outline in board space (H = board height, the
+// y-flip happens here). Every shape keeps its x/y/w/h bounding box, so
+// placement, drag and the resize handles work for all shapes.
+function pieceShapeTag(pc,H,attr,fill,stroke,sw,op,dash){
+  const px=pc.x,py=H-pc.y-pc.h;
+  const sh=pc.shape||'rect';
+  const common=' '+attr+' fill="'+fill+'" stroke="'+stroke+
+    '" stroke-width="'+sw+'" opacity="'+op+
+    (dash?'" stroke-dasharray="'+dash:'')+
+    '" style="cursor:grab"';
+  if(sh==='circle'||sh==='ellipse'){
+    const cx=(px+pc.w/2).toFixed(2),cy=(py+pc.h/2).toFixed(2);
+    if(sh==='circle')
+      return '<circle'+common+' cx="'+cx+'" cy="'+cy+'" r="'+
+        (Math.min(pc.w,pc.h)/2).toFixed(2)+'"/>';
+    return '<ellipse'+common+' cx="'+cx+'" cy="'+cy+'" rx="'+
+      (pc.w/2).toFixed(2)+'" ry="'+(pc.h/2).toFixed(2)+'"/>';
+  }
+  if(sh==='diamond'||sh==='triangle'){
+    const cx=(px+pc.w/2).toFixed(2),cy=(py+pc.h/2).toFixed(2);
+    const tp=py.toFixed(2),bt=(py+pc.h).toFixed(2);
+    const lf=px.toFixed(2),rt=(px+pc.w).toFixed(2);
+    const pts=(sh==='diamond')
+      ?cx+','+tp+' '+rt+','+cy+' '+cx+','+bt+' '+lf+','+cy
+      :cx+','+tp+' '+rt+','+bt+' '+lf+','+bt;
+    return '<polygon'+common+' points="'+pts+'"/>';
+  }
+  const rx=(sh==='rrect'&&pc.r>0)?' rx="'+(Math.round(pc.r*100)/100)+
+    '"':'';
+  return '<rect'+common+' x="'+px+'" y="'+py+'" width="'+pc.w+
+    '" height="'+pc.h+'"'+rx+'/>';
+}
+function drawGrid(){
+  const svg=$('gridSvg');
+  if(!boardWs||!boardWs.x_max){
+    renderTree();
+    svg.setAttribute('viewBox','0 0 100 100');
+    svg.innerHTML='<text x="8" y="50" font-size="11" fill="#9aa4b2">'+
+      'Run Workspace setup first — the grid covers the measured area.</text>';
+    clearBurnCanvas();
+    return;
+  }
+  const W=boardWs.x_max,H=boardWs.y_max;
+  const sp=Math.max(1,Math.min(50,parseFloat($('gridSpacing').value)||10));
+  const mj=parseFloat($('gridMajor').value)||0;
+  const ox=offsetActive&&piece?piece.x:0, oy=offsetActive&&piece?piece.y:0;
+  let vx0=-GPAD,vy0=-GPAD,vw=W+2*GPAD,vh=H+2*GPAD;
+  if(toolpath&&toolpath.segs.length){
+    let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
+    for(const g of toolpath.segs){
+      if(g.x1+ox<minx)minx=g.x1+ox;
+      if(g.y1+oy<miny)miny=g.y1+oy;
+      if(g.x2+ox>maxx)maxx=g.x2+ox;
+      if(g.y2+oy>maxy)maxy=g.y2+oy;
+    }
+    vx0=Math.min(vx0,minx-GPAD);
+    vy0=Math.min(vy0,(H-maxy)-GPAD);
+    vw=Math.max(vw,(maxx+GPAD)-vx0);
+    vh=Math.max(vh,(H-miny)+GPAD-vy0);
+  }
+  if(viewZoom!==1){
+    const cx=vx0+vw/2,cy=vy0+vh/2;
+    vw/=viewZoom;vh/=viewZoom;vx0=cx-vw/2;vy0=cy-vh/2;
+  }
+  svg.setAttribute('viewBox',vx0+' '+vy0+' '+vw+' '+vh);
+  let s='<rect x="0" y="0" width="'+W+'" height="'+H+
+    '" fill="#d8c49e" stroke="#8f7f61" stroke-width="1"/>';
+  let x,y;
+  for(x=0;x<=W+1e-6;x+=sp){
+    const isM=mj>0&&Math.abs(x/mj-Math.round(x/mj))<1e-6;
+    s+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+H+
+      '" stroke="'+(isM?'#96835f':'#c3b28c')+'" stroke-width="'+(isM?0.9:0.4)+'"/>';
+  }
+  for(y=0;y<=H+1e-6;y+=sp){
+    const isM=mj>0&&Math.abs(y/mj-Math.round(y/mj))<1e-6;
+    s+='<line x1="0" y1="'+(H-y)+'" x2="'+W+'" y2="'+(H-y)+
+      '" stroke="'+(isM?'#96835f':'#c3b28c')+'" stroke-width="'+(isM?0.9:0.4)+'"/>';
+  }
+  // coordinate numbers etched just inside the border (mirrors the burn)
+  if($('gridLabels').checked&&mj>0){
+    for(x=mj;x<=W+1e-6;x+=mj)
+      s+='<text x="'+x+'" y="'+(H-4)+'" font-size="7" fill="#6f6248" '+
+        'text-anchor="middle">'+Math.round(x)+'</text>';
+    for(y=mj;y<=H+1e-6;y+=mj)
+      s+='<text x="3" y="'+(H-y+2.5)+'" font-size="7" fill="#6f6248">'+
+        Math.round(y)+'</text>';
+  }
+  // rulers: fixed-thickness bands on the top and left margins (like
+  // Atomstack Studio); a tick per grid spacing, a number every 50 mm.
+  const band=16/viewZoom,tk=band*0.4,f=1/viewZoom;
+  s+='<rect x="'+vx0+'" y="'+vy0+'" width="'+vw+'" height="'+band+
+    '" fill="#171a20"/>';
+  s+='<rect x="'+vx0+'" y="'+vy0+'" width="'+band+'" height="'+vh+
+    '" fill="#171a20"/>';
+  for(x=0;x<=W+1e-6;x+=sp){
+    const big=Math.abs(x/50-Math.round(x/50))<1e-6;
+    s+='<line x1="'+x+'" y1="'+(vy0+band)+'" x2="'+x+'" y2="'+
+      (vy0+band-(big?tk:tk*0.55))+'" stroke="#6b7484" '+
+      'stroke-width="'+(0.5*f)+'"/>';
+    if(big)s+='<text x="'+x+'" y="'+(vy0+band-tk-2*f)+'" font-size="'+
+      (8*f)+'" fill="#9aa4b2" text-anchor="middle">'+Math.round(x)+
+      '</text>';
+  }
+  for(y=0;y<=H+1e-6;y+=sp){
+    const big=Math.abs(y/50-Math.round(y/50))<1e-6;
+    s+='<line x1="'+(vx0+band)+'" y1="'+(H-y)+'" x2="'+
+      (vx0+band-(big?tk:tk*0.55))+'" y2="'+(H-y)+'" stroke="#6b7484" '+
+      'stroke-width="'+(0.5*f)+'"/>';
+    if(big)s+='<text transform="rotate(-90 '+(vx0+band-tk-2*f)+' '+
+      (H-y)+')" x="'+(vx0+band-tk-2*f)+'" y="'+(H-y)+'" font-size="'+
+      (8*f)+'" fill="#9aa4b2" text-anchor="middle">'+Math.round(y)+
+      '</text>';
+  }
+  // head marker in board coordinates (y flipped: svg y grows downward)
+  if(headBoard&&headBoard[0]>=-2&&headBoard[1]>=-2&&
+     headBoard[0]<=W+2&&headBoard[1]<=H+2){
+    const hx=headBoard[0],hy=H-headBoard[1];
+    s+='<line x1="'+(hx-6)+'" y1="'+hy+'" x2="'+(hx+6)+'" y2="'+hy+
+      '" stroke="#ef4444" stroke-width="1"/>';
+    s+='<line x1="'+hx+'" y1="'+(hy-6)+'" x2="'+hx+'" y2="'+(hy+6)+
+      '" stroke="#ef4444" stroke-width="1"/>';
+    s+='<circle cx="'+hx+'" cy="'+hy+'" r="2.5" fill="#ef4444"/>';
+  }
+  // g-code toolpath preview: travel stays in the svg (grey dashed);
+  // burn marks go to the canvas overlay so passes accumulate darker.
+  // Raster jobs skipped: ~900 dashed travel lines (one per row) alias
+  // into horizontal stripes that visually cut the etch into bands and
+  // break the tone gradient; the canvas burn layer already shows it all.
+  const pit=(toolpath&&toolpath.segs.length)?burnPitch():0;
+  const cut=(job&&job.running&&typeof job.done==='number')?job.done:Infinity;
+  if(toolpath&&toolpath.segs.length&&!(pit>0&&pit<0.5)){
+    let dTravel='';
+    for(const g of toolpath.segs){
+      if(g.burn||g.li>cut)continue;
+      dTravel+='M'+(g.x1+ox).toFixed(2)+' '+(H-g.y1-oy).toFixed(2)+
+        'L'+(g.x2+ox).toFixed(2)+' '+(H-g.y2-oy).toFixed(2);
+    }
+    if(dTravel)s+='<path d="'+dTravel+'" fill="none" stroke="#5b6472" '+
+      'stroke-width="0.3" stroke-dasharray="1.5 1.5" opacity="0.8"/>';
+  }
+  drawBurnCanvas(vx0,vy0,vw,vh,ox,oy,H);
+  // workpiece rectangles: every piece is drawn; the selected one gets
+  // the label and corner handles. Click/drag any piece to move it,
+  // drag a corner of the selected one to resize.
+  const hs=Math.max(3,Math.min(12,(W+H)*0.012));
+  pieces.forEach((pc,i)=>{
+    const isA=i===actIdx;
+    const px=pc.x,py=H-pc.y-pc.h;
+    s+=pieceShapeTag(pc,H,isA?'id="pieceRect"':'class="pc" data-i="'+i+
+      '"','rgba(59,130,246,'+(isA?'.16)':'.06')+'','#3b82f6',
+      isA?1.4:0.8,isA?1:0.75);
+    if(isA){
+      s+='<text x="'+px+'" y="'+(py-4)+'" font-size="10" fill="#3b82f6">'+
+        Math.round(pc.w)+'×'+Math.round(pc.h)+' @ ('+
+        Math.round(pc.x)+','+Math.round(pc.y)+')</text>';
+      for(const[h,hx,hy]of[['tl',px,py],['tr',px+pc.w,py],
+          ['bl',px,py+pc.h],['br',px+pc.w,py+pc.h]])
+        s+='<rect class="ph" data-h="'+h+'" x="'+(hx-hs/2).toFixed(2)+
+          '" y="'+(hy-hs/2).toFixed(2)+'" width="'+hs.toFixed(2)+
+          '" height="'+hs.toFixed(2)+'" rx="'+(hs*0.2).toFixed(2)+'" '+
+          'fill="#fff" stroke="#3b82f6" stroke-width="'+(hs*0.16).toFixed(2)+
+          '" style="cursor:'+((h==='tl'||h==='br')?'nwse':'nesw')+
+          '-resize"/>';
+    }
+    if(selP.has(i)&&!isA)
+      s+=pieceShapeTag(pc,H,'','none','#e2e8f0',1,0.9,'3 2');
+  });
+  if(drawingNew){
+    const dn={x:drawingNew.x,y:drawingNew.y,w:drawingNew.w,
+      h:drawingNew.h,shape:($('pieceShape')&&$('pieceShape').value)||
+      'rect',r:0};
+    s+=pieceShapeTag(dn,H,'','rgba(255,255,255,.08)','#fff',0.8,1,
+      '4 3');}
+  // image copies: every placement is drawn; the selected one gets the
+  // label. Drag any copy to move it (together with its group if more
+  // than one item is selected).
+  if(imgName&&imgCopies.length){
+    const sz=imgSize();
+    imgCopies.forEach((c,i)=>{
+      const isA=i===imgSel;
+      const ix=c.x,iy=H-c.y-sz.h;
+      s+='<rect class="ic" data-i="'+i+'" x="'+ix+'" y="'+iy+
+        '" width="'+sz.w+'" height="'+sz.h+
+        '" fill="rgba(168,85,247,'+(isA?'.14':'.07')+'" stroke="#a855f7" '+
+        'stroke-width="'+(isA?1.4:0.8)+'" stroke-dasharray="5 3" '+
+        'opacity="'+(isA?1:0.7)+'" style="cursor:grab"/>';
+      if(isA)s+='<text x="'+ix+'" y="'+(iy-4)+'" font-size="10" '+
+        'fill="#a855f7">image '+Math.round(sz.w)+'×'+Math.round(sz.h)+
+        ' @ ('+Math.round(c.x)+','+Math.round(c.y)+
+        ')'+(c.mx?' ⇄':'')+(c.my?' ⇅':'')+'</text>';
+      if(selI.has(i)&&!isA)
+        s+='<rect x="'+ix+'" y="'+iy+'" width="'+sz.w+'" height="'+
+          sz.h+'" fill="none" stroke="#e2e8f0" stroke-width="1" '+
+          'stroke-dasharray="3 2"/>';
+    });
+  }
+  // SVG cut preview: teal outlines in machine work space, flipped to
+  // board space and shifted by the active piece offset like everything
+  // else drawn from work coordinates.
+  if(svgLoops&&svgLoops.length){
+    for(const lp of svgLoops){
+      let d='';
+      lp.pts.forEach((p,i)=>{
+        d+=(i?'L':'M')+(p[0]+ox).toFixed(2)+' '+(H-(p[1]+oy)).toFixed(2);
+      });
+      if(lp.closed)d+='Z';
+      s+='<path d="'+d+'" fill="none" stroke="#22d3ee" '+
+        'stroke-width="0.6" opacity="0.9"/>';
+    }
+  }
+  svg.innerHTML=s;
+  const pr=$('pieceRect');
+  pr.addEventListener('pointerdown',ev=>{
+    if(drawMode)return;
+    ev.stopPropagation();
+    pressSelect('p',actIdx,ev);
+    startGroupDrag(svgToBoard(ev),ev);
+  });
+  document.querySelectorAll('.pc').forEach(el=>{
+    el.addEventListener('pointerdown',ev=>{
+      if(drawMode)return;
+      ev.stopPropagation();
+      const i=parseInt(el.dataset.i,10);
+      setAct(i);
+      pressSelect('p',i,ev);
+      startGroupDrag(svgToBoard(ev),ev);
+    });
+  });
+  document.querySelectorAll('.ic').forEach(el=>{
+    el.addEventListener('pointerdown',ev=>{
+      ev.stopPropagation();
+      pressSelect('i',parseInt(el.dataset.i,10),ev);
+      startGroupDrag(svgToBoard(ev),ev);
+    });
+  });
+  document.querySelectorAll('.ph').forEach(el=>{
+    el.addEventListener('pointerdown',ev=>{
+      ev.stopPropagation();
+      const h=el.dataset.h;
+      // the opposite corner stays pinned while this one is dragged
+      resizing={h:h,fx:h[1]==='l'?piece.x+piece.w:piece.x,
+                     fy:h[1]==='t'?piece.y+piece.h:piece.y};
+      dragUndoSnap=snapState();
+      ev.preventDefault();
+    });
+  });
+  renderTree();
+}
+window.addEventListener('pointermove',ev=>{
+  if(boardWs)lastBoardPt=svgToBoard(ev);
+  if(drawingNew&&boardWs){
+    const p=svgToBoard(ev);
+    const x=Math.max(0,Math.min(p[0],boardWs.x_max));
+    const y=Math.max(0,Math.min(p[1],boardWs.y_max));
+    drawingNew={x0:drawingNew.x0,y0:drawingNew.y0,
+      x:Math.min(drawingNew.x0,x),y:Math.min(drawingNew.y0,y),
+      w:Math.abs(drawingNew.x0-x),h:Math.abs(drawingNew.y0-y)};
+    drawGrid();
+    return;
+  }
+  if(groupDrag&&boardWs){
+    // move every selected item by the same delta, keeping the group
+    // spacing fixed and clamping each item inside the board
+    const p=svgToBoard(ev);
+    const dx=p[0]-groupDrag.bx,dy=p[1]-groupDrag.by;
+    for(const it of groupDrag.items){
+      it.o.x=Math.max(0,Math.min(Math.round(it.x+dx),
+        Math.max(0,boardWs.x_max-it.w)));
+      it.o.y=Math.max(0,Math.min(Math.round(it.y+dy),
+        Math.max(0,boardWs.y_max-it.h)));}
+    drawGrid();
+    return;
+  }
+  if(resizing&&boardWs){
+    const p=svgToBoard(ev);
+    const fx=resizing.fx,fy=resizing.fy;
+    const x=Math.max(0,Math.min(p[0],boardWs.x_max));
+    const y=Math.max(0,Math.min(p[1],boardWs.y_max));
+    let nx=Math.min(fx,x),ny=Math.min(fy,y);
+    let nw=Math.max(1,Math.abs(fx-x)),nh=Math.max(1,Math.abs(fy-y));
+    if(nx<0){nw=Math.max(1,nw+nx);nx=0;}
+    if(ny<0){nh=Math.max(1,nh+ny);ny=0;}
+    if(nx+nw>boardWs.x_max)nw=Math.max(1,boardWs.x_max-nx);
+    if(ny+nh>boardWs.y_max)nh=Math.max(1,boardWs.y_max-ny);
+    piece.x=Math.round(nx);piece.y=Math.round(ny);
+    piece.w=Math.round(nw);piece.h=Math.round(nh);
+    syncPieceInputs();drawGrid();
+    return;
+  }
+});
+window.addEventListener('pointerup',()=>{
+  if(dragUndoSnap){
+    if(dragUndoSnap!==snapState())pushUndo(dragUndoSnap);
+    dragUndoSnap=null;}
+  if(groupDrag){
+    groupDrag=null;
+    if(imgName&&selI.size){syncImgInputs();refreshImgPreview();}
+    savePieces();
+  }
+  if(drawingNew){
+    const d=drawingNew;drawingNew=null;
+    if(d.w>=2&&d.h>=2){
+      pushUndoNow();
+      const nsh=($('pieceShape')&&$('pieceShape').value)||'rect';
+      let nw=Math.round(d.w),nh=Math.round(d.h);
+      if(nsh==='circle'){const m=Math.max(nw,nh);nw=m;nh=m;}
+      const nrr=Math.max(0.5,parseFloat($('pieceR').value)||5);
+      pieces.push({x:Math.round(d.x),y:Math.round(d.y),
+        w:nw,h:nh,shape:nsh,
+        r:nsh==='rrect'?Math.min(nrr,Math.min(nw,nh)/2):0});
+      // one piece per press: fall back to the selection tool
+      drawMode=false;
+      $('btnDrawPiece').textContent='Draw piece';
+      $('btnDrawPiece').className='';
+      setAct(pieces.length-1);
+      return;}
+    drawGrid();
+  }
+  dragging=false;resizing=null;
+});
+// draw mode: press on empty board and drag diagonally, Word-style.
+// Pressing on empty board without draw mode clears the selection.
+$('gridSvg').addEventListener('pointerdown',ev=>{
+  if(!boardWs)return;
+  if(drawMode){
+    const p=svgToBoard(ev);
+    drawingNew={x0:p[0],y0:p[1],x:p[0],y:p[1],w:0,h:0};
+    ev.preventDefault();
+  }else if(selP.size||selI.size){
+    selP.clear();selI.clear();drawGrid();}
+});
+window.addEventListener('keydown',ev=>{
+  const tag=(ev.target&&ev.target.tagName)||'';
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+  if(ev.key==='Escape'){
+    drawMode=false;drawingNew=null;
+    $('btnDrawPiece').textContent='Draw piece';
+    $('btnDrawPiece').className='';
+    drawGrid();return;}
+  if(ev.key==='Delete'||ev.key==='Backspace'){
+    if(selP.size||selI.size||pieces.length){
+      deleteSelection();ev.preventDefault();}
+    return;}
+  if(ev.ctrlKey||ev.metaKey){
+    if(ev.key==='c'||ev.key==='C')copySelection();
+    if((ev.key==='v'||ev.key==='V')&&pieceClip){
+      const p=lastBoardPt||(piece?[piece.x+piece.w+5,piece.y]:[0,0]);
+      pasteClipAt(p[0],p[1]);}
+    if(ev.key==='z'||ev.key==='Z'){
+      if(ev.shiftKey)doRedo();else doUndo();
+      ev.preventDefault();}
+    if(ev.key==='y'||ev.key==='Y'){doRedo();ev.preventDefault();}
+  }
+});
+on('btnApplyOffset',async()=>{
+  pushUndoNow();
+  const p=readPieceInputs();piece=p;syncPieceInputs();drawGrid();
+  try{
+    await api('offset',{x:p.x,y:p.y});
+    await api('piece',p);
+    syncImgInputs(); // copies stay put on the board; re-base the inputs
+    log('piece offset applied — g-code (0,0) is now the piece corner at ('+
+      p.x+', '+p.y+')');
+  }catch(e){log('offset error: '+e.message);}
+});
+on('btnClearOffset',async()=>{
+  try{await api('offset',{clear:true});
+    log('offset cleared — jobs start at board home again');}
+  catch(e){log('offset error: '+e.message);}
+});
+on('btnDrawPiece',()=>{
+  drawMode=!drawMode;drawingNew=null;
+  $('btnDrawPiece').textContent=drawMode?'Drawing… (Esc stops)':'Draw piece';
+  $('btnDrawPiece').className=drawMode?'primary':'';
+  drawGrid();
+});
+on('btnCopyPiece',()=>{copySelection();});
+on('btnPastePiece',()=>{
+  const p=lastBoardPt||(piece?[piece.x+piece.w+5,piece.y]:[0,0]);
+  pasteClipAt(p[0],p[1]);});
+function deleteSelection(){
+  // delete the whole selected group (pieces and/or image copies)
+  if(selP.size||selI.size||pieces.length)pushUndoNow();
+  let did=false;
+  for(const i of [...selI].sort((a,b)=>b-a)){imgCopies.splice(i,1);did=true;}
+  if(selI.size){imgSel=0;syncImgInputs();}
+  if(selP.size){
+    for(const i of [...selP].sort((a,b)=>b-a))pieces.splice(i,1);
+    did=true;}
+  if(!did){ // nothing selected: delete the active piece
+    if(!pieces.length)return;
+    pieces.splice(actIdx,1);did=true;}
+  selP.clear();selI.clear();
+  if(!pieces.length){piece=null;actIdx=-1;}
+  else{actIdx=Math.max(0,Math.min(actIdx,pieces.length-1));
+    piece=pieces[actIdx];}
+  syncPieceInputs();updPiecesInfo();drawGrid();savePieces();}
+on('btnDelPiece',()=>{deleteSelection();});
+// Cut the selected piece's outline (works for every shape) using the
+// SVG cut power/feed/passes — material cut settings preload those.
+on('btnCutPiece',async()=>{
+  if(!piece){log('select a piece first');return;}
+  const ox=offsetActive?piece.x:0,oy=offsetActive?piece.y:0;
+  const params={piece:{shape:piece.shape||'rect',r:piece.r||0,
+    x:Math.round((piece.x-ox)*10)/10,
+    y:Math.round((piece.y-oy)*10)/10,w:piece.w,h:piece.h},
+    power:parseFloat($('svgPower').value)||80,
+    feed:parseFloat($('svgFeed').value)||300,
+    passes:Math.max(1,parseInt($('svgPasses').value)||1)};
+  const ovr=piece.ovr;
+  if(ovr){if(ovr.cp!=null)params.power=ovr.cp;
+    if(ovr.cf!=null)params.feed=ovr.cf;
+    if(ovr.cn!=null)params.passes=ovr.cn;}
+  const shp=params.piece.shape;
+  if(!confirm('Cut the piece outline ('+(shp==='rrect'?
+    'rounded '+Math.round(piece.w)+'×'+Math.round(piece.h):shp)+
+    ') at '+params.power+'% / '+params.feed+' mm/min, '+
+    params.passes+' pass(es)? Material and focus first.'))return;
+  try{const j=await api('piece/cut',params);
+    log('piece outline cut started — about '+j.est_minutes+' min ('+
+      j.lines+' lines)');}
+  catch(e){log('piece outline cut error: '+e.message);}
+});
+// ---- multi-select align / flip (selection lives in selP) ----
+function selPieceIdxs(){return [...selP].filter(i=>i>=0&&i<pieces.length);}
+function selBBox(ix){
+  let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+  ix.forEach(i=>{const p=pieces[i];
+    minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x+p.w);
+    miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y+p.h);});
+  return{minx,maxx,miny,maxy};}
+function afterSelEdit(){
+  syncPieceInputs();updPiecesInfo();drawGrid();savePieces();renderTree();
+  if(window._imgFile)drawImgPreview();}
+function alignSel(mode){
+  const ix=selPieceIdxs();if(ix.length<2)return;
+  pushUndoNow();
+  const b=selBBox(ix);
+  ix.forEach(i=>{const p=pieces[i];
+    if(mode==='l')p.x=b.minx;
+    if(mode==='r')p.x=b.maxx-p.w;
+    if(mode==='t')p.y=b.maxy-p.h;
+    if(mode==='b')p.y=b.miny;});
+  afterSelEdit();}
+// Flip mirrors the SELECTED IMAGE COPIES (the artwork that gets
+// burned), not the workpieces: a rectangle looks the same mirrored,
+// but a logo or text does not. Each copy carries its own mx/my flags
+// which the etch server applies when sampling the image.
+function flipSel(axis){
+  const ix=[...selI].filter(j=>j>=0&&j<imgCopies.length);
+  if(!ix.length)return;
+  pushUndoNow();
+  ix.forEach(j=>{const c=imgCopies[j];
+    if(axis==='h')c.mx=!c.mx;
+    else c.my=!c.my;});
+  afterSelEdit();}
+on('btnAlignL',()=>alignSel('l'));
+on('btnAlignR',()=>alignSel('r'));
+on('btnAlignT',()=>alignSel('t'));
+on('btnAlignB',()=>alignSel('b'));
+on('btnFlipH',()=>flipSel('h'));
+on('btnFlipV',()=>flipSel('v'));
+// ---- per-piece power/feed overrides ----
+function ovrApply(){
+  if(!piece)return;
+  if(!$('ovrOn').checked){piece.ovr=null;}
+  else{
+    const o={};
+    const ep=parseFloat($('ovrEp').value);
+    const ef=parseFloat($('ovrEf').value);
+    const cp=parseFloat($('ovrCp').value);
+    const cf=parseFloat($('ovrCf').value);
+    const cn=parseFloat($('ovrCn').value);
+    if(isFinite(ep)&&ep>0)o.ep=Math.min(100,ep);
+    if(isFinite(ef)&&ef>0)o.ef=ef;
+    if(isFinite(cp)&&cp>0)o.cp=Math.min(100,cp);
+    if(isFinite(cf)&&cf>0)o.cf=cf;
+    if(isFinite(cn)&&cn>0)o.cn=Math.round(cn);
+    piece.ovr=Object.keys(o).length?o:null;
+  }
+  renderTree();savePieces();}
+['ovrOn','ovrEp','ovrEf','ovrCp','ovrCf','ovrCn'].forEach(id=>{
+  const el=$(id);if(el){el.oninput=ovrApply;el.onchange=ovrApply;}});
+on('btnUndo',()=>{doUndo();});
+on('btnRedo',()=>{doRedo();});
+
+// ---- canvas project save / load (like a slicer project file) ----
+on('btnSaveCanvas',()=>{
+  const o={};
+  ['imgW','imgH','imgX','imgY','imgPower','imgFeed','imgStep',
+   'imgContrast','imgBrightness','imgGamma','imgBlack','imgWhite',
+   'imgInvert','imgBgRemove','imgLock'].forEach(id=>{
+    const el=$(id);if(!el)return;
+    o[id]=el.type==='checkbox'?!!el.checked:el.value;});
+  const proj={app:'atomstack-control',version:1,
+    saved:new Date().toISOString(),pieces:pieces,act:actIdx,
+    imgs:imgCopies.map(c=>({x:c.x,y:c.y,mx:!!c.mx,my:!!c.my})),
+    imgSel:imgSel,
+    img:o,grid:{spacing:$('gridSpacing').value,
+      major:$('gridMajor').value,labels:$('gridLabels').checked}};
+  try{
+    const blob=new Blob([JSON.stringify(proj,null,1)],
+      {type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='atomstack-canvas.json';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    log('canvas project saved');
+  }catch(e){log('save error: '+e.message);}});
+on('btnLoadCanvas',()=>{$('canvasFile').click();});
+$('canvasFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const proj=JSON.parse(String(r.result));
+      if(!proj||!Array.isArray(proj.pieces)||!proj.pieces.length)
+        throw new Error('no pieces in this file');
+      pieces=proj.pieces.map(p=>({x:Math.round(p.x||0),y:Math.round(p.y||0),
+        w:Math.max(1,Math.round(p.w||10)),h:Math.max(1,Math.round(p.h||10)),
+        shape:(['rect','circle','ellipse','rrect','diamond',
+        'triangle'].indexOf(p.shape)>=0)?
+        p.shape:'rect',r:Math.max(0,parseFloat(p.r)||0),
+        ovr:(p.ovr&&typeof p.ovr==='object')?p.ovr:null}));
+      actIdx=Math.max(0,Math.min(parseInt(proj.act,10)||0,pieces.length-1));
+      piece=pieces[actIdx];
+      imgCopies=(Array.isArray(proj.imgs)?proj.imgs:[]).map(c=>
+        ({x:Math.round(c.x||0),y:Math.round(c.y||0),
+          mx:!!c.mx,my:!!c.my}));
+      if(!imgCopies.length)imgCopies=[{x:0,y:0}];
+      imgSel=Math.max(0,Math.min(parseInt(proj.imgSel,10)||0,
+        imgCopies.length-1));
+      selP.clear();selI.clear();
+      const im=proj.img||{};
+      Object.keys(im).forEach(id=>{
+        const el=$(id);if(!el)return;
+        if(el.type==='checkbox')el.checked=!!im[id];else el.value=im[id];});
+      const g=proj.grid||{};
+      if(g.spacing!=null)$('gridSpacing').value=g.spacing;
+      if(g.major!=null)$('gridMajor').value=g.major;
+      if(g.labels!=null)$('gridLabels').checked=!!g.labels;
+      syncPieceInputs();syncImgInputs();updPiecesInfo();drawGrid();
+      savePieces();
+      log('canvas project loaded — '+pieces.length+' piece(s), '+
+        imgCopies.length+' image copy(ies)');
+    }catch(err){log('load error: '+err.message);}};
+  r.readAsText(f);};
+['pieceW','pieceH','pieceX','pieceY'].forEach(id=>{
+  $(id).oninput=()=>{
+    // circle pieces keep W==H: typing one dimension sets the other
+    if(piece&&piece.shape==='circle'&&(id==='pieceW'||id==='pieceH')){
+      const v=Math.max(1,parseFloat($(id).value)||1);
+      $(id==='pieceW'?'pieceH':'pieceW').value=Math.round(v);}
+    const p=readPieceInputs();piece=p;
+    if(imgAspect&&$('imgLock').checked)fitImgSize();
+    drawGrid();};
+});
+// shape selector: switching shape re-cuts the piece (circle forces a
+// square bounding box; rounded rects carry a corner radius)
+function applyPieceShape(){
+  if(!piece)return;
+  const sh=($('pieceShape')&&$('pieceShape').value)||'rect';
+  pushUndoNow();
+  piece.shape=sh;
+  if(sh==='circle'){
+    const w=Math.max(1,parseFloat($('pieceW').value)||piece.w);
+    piece.w=w;piece.h=w;$('pieceH').value=Math.round(w);}
+  const rr=Math.max(0.5,parseFloat($('pieceR').value)||5);
+  piece.r=sh==='rrect'?Math.min(rr,Math.min(piece.w,piece.h)/2):0;
+  if(sh==='rrect'&&$('pieceR'))$('pieceR').value=piece.r;
+  const rl=$('pieceRLab');if(rl)rl.style.display=sh==='rrect'?'':'none';
+  drawGrid();savePieces();}
+on('pieceShape',applyPieceShape);
+on('pieceR',applyPieceShape);
+let estTimer=null;
+function updateGridEst(){
+  if(!boardWs||!boardWs.x_max){$('gridEst').textContent='';return;}
+  clearTimeout(estTimer);
+  estTimer=setTimeout(async()=>{
+    try{const j=await api('grid/preview',gridParams());
+      $('gridEst').textContent='≈ '+j.est_minutes+' min, '+j.lines+' lines';}
+    catch(e){$('gridEst').textContent='';}
+  },250);
+}
+['gridSpacing','gridPower','gridFeed','gridMajor','gridLabels'].forEach(id=>{
+  $(id).oninput=()=>{updateGridEst();drawGrid();};
+});
+on('btnGrid',async()=>{
+  if(!confirm('Etch the reference grid onto the board? The head will start from board home.'))return;
+  try{const j=await api('grid/etch',gridParams());
+    log('grid etch started — about '+j.est_minutes+' min ('+j.lines+' lines)');}
+  catch(e){log('grid error: '+e.message);}
+});
+on('btnDry',async()=>{
+  const p=gridParams();p.dry=true;p.labels=false;
+  // Path check only: run at 3x the burn feed (capped) — each G1 is a long
+  // straight line from a stop, so this is gentle on the machine.
+  p.feed=Math.min(p.feed*3,6000);
+  if(!confirm('Dry run: trace the grid path with the laser off at '+Math.round(p.feed)+' mm/min? Each line is traced once (no double passes, no numbers).'))return;
+  try{const j=await api('grid/etch',p);
+    log('dry run started — tracing the grid with the laser off (about '+j.est_minutes+' min, '+j.lines+' lines). Use Cancel job to stop.');}
+  catch(e){log('dry run error: '+e.message);}
+});
+on('btnTestPatch',async()=>{
+  const p=gridParams();p.test=true;
+  try{const j=await api('grid/etch',p);
+    log('test patch started (near the front-left corner)');}
+  catch(e){log('grid error: '+e.message);}
+});
+
+// ---------- image etch ----------
+let imgName=null,imgAspect=null;
+window._imgFile=null;
+// Piece outline the given image copy sits on, converted to work
+// coordinates, so raster etches clip to non-rectangular pieces.
+// null when the copy is off every piece (then nothing is clipped).
+function pieceClipGeom(c){
+  const c0=c||imgCopies[imgSel]||{x:0,y:0};
+  let pi=-1;
+  for(let i=0;i<pieces.length;i++){const p=pieces[i];
+    if(c0.x>=p.x-1&&c0.x<=p.x+p.w+1&&
+       c0.y>=p.y-1&&c0.y<=p.y+p.h+1){pi=i;break;}}
+  if(pi<0)return null;
+  const p=pieces[pi];
+  const ox=offsetActive&&piece?piece.x:0,
+        oy=offsetActive&&piece?piece.y:0;
+  return{shape:p.shape||'rect',r:p.r||0,
+    x:Math.round((p.x-ox)*10)/10,y:Math.round((p.y-oy)*10)/10,
+    w:p.w,h:p.h};}
+function imgParams(){const p={name:imgName,
+  width:parseFloat($('imgW').value)||120,height:parseFloat($('imgH').value)||90,
+  invert:$('imgInvert').checked,power_pct:parseFloat($('imgPower').value)||85,
+  feed:parseFloat($('imgFeed').value)||1500,step:parseFloat($('imgStep').value)||0.1,
+  contrast:parseFloat($('imgContrast').value)||0,
+  brightness:parseFloat($('imgBrightness').value)||0,
+  gamma:Math.max(0.2,Math.min(4,parseFloat($('imgGamma').value)||1)),
+  black_pct:parseFloat($('imgBlack').value)||0,
+  white_pct:parseFloat($('imgWhite').value)||100,
+  x:parseFloat($('imgX').value)||0,y:parseFloat($('imgY').value)||0,
+  bg_remove:$('imgBgRemove').checked,bg_tol:parseFloat($('imgBgTol').value)||0,
+  mask:imgMaskData(),
+  mirror_x:!!((imgCopies[imgSel]||{}).mx),
+  mirror_y:!!((imgCopies[imgSel]||{}).my)};
+  const o=piece&&piece.ovr;
+  if(o){if(o.ep!=null)p.power_pct=o.ep;
+    if(o.ef!=null)p.feed=o.ef;}
+  return p;}
+// Image placement rectangle in work coordinates (mm), from the inputs.
+function imgRectGeom(){
+  return{x:parseFloat($('imgX').value)||0,y:parseFloat($('imgY').value)||0,
+    w:parseFloat($('imgW').value)||0,h:parseFloat($('imgH').value)||0};}
+// Fit the image's aspect ratio inside the piece rectangle (mm).
+function fitImgSize(){
+  if(!imgAspect)return;
+  const pw=parseFloat($('pieceW').value)||120,ph=parseFloat($('pieceH').value)||90;
+  let w=pw,h=w/imgAspect;
+  if(h>ph){h=ph;w=h*imgAspect;}
+  $('imgW').value=Math.max(5,Math.round(w*10)/10);
+  $('imgH').value=Math.max(5,Math.round(h*10)/10);
+}
+// Mirror of the server-side tone pipeline (see load_etch_matrix):
+// invert, contrast, brightness, black/white-point levels, gamma.
+// The 256-entry LUT is applied per pixel so the thumbnail shows
+// exactly what will burn, including clipping from the black point.
+function toneLut(){
+  const inv=$('imgInvert').checked;
+  const con=1+(Math.max(0,Math.min(200,parseFloat($('imgContrast').value)||0)))/100;
+  const bri=Math.max(0,Math.min(60,parseFloat($('imgBrightness').value)||0));
+  const gam=Math.max(0.2,Math.min(4,parseFloat($('imgGamma').value)||1));
+  const bp=Math.max(0,Math.min(90,parseFloat($('imgBlack').value)||0))/100;
+  const wp=Math.max(bp+0.01,Math.min(1,(parseFloat($('imgWhite').value)||100)/100));
+  const lut=new Uint8ClampedArray(256);
+  for(let v=0;v<256;v++){
+    let t=v;if(inv)t=255-t;
+    t=(t-128)*con+128+bri;
+    t=(t/255-bp)/(wp-bp);
+    t=t<0?0:t>1?1:t;
+    lut[v]=Math.round(Math.pow(t,gam)*255);
+  }
+  return lut;
+}
+function applyTonePreview(ctx,w,h){
+  const img=ctx.getImageData(0,0,w,h),d=img.data,lut=toneLut();
+  // Mirror of the server's background removal: the background tone is
+  // the median of the border band; cells within tolerance of it never
+  // burn (shown as 0 here). Comparison uses pre-LUT brightness, which
+  // is invert-independent, exactly like the server.
+  const bgRemove=$('imgBgRemove').checked;
+  const tol=parseFloat($('imgBgTol').value)||0;
+  let bgAdj=0, flooded=null;
+  if(bgRemove){
+    const n=w*h, lum=new Uint8Array(n);
+    for(let p=0;p<n;p++){const i=p*4;
+      lum[p]=Math.round((0.299*d[i]+0.587*d[i+1]+0.114*d[i+2])*(d[i+3]/255));}
+    const s=[];
+    for(let x=0;x<w;x+=2){s.push(lum[x]);s.push(lum((h-1)*w+x));}
+    for(let y=0;y<h;y+=2){s.push(lum(y*w));s.push(lum(y*w+w-1));}
+    s.sort((a,b)=>a-b);bgAdj=s[s.length>>1];
+    // Flood fill from the border (within tolerance): only background
+    // connected to the image edge is removed, matching the server.
+    flooded=new Uint8Array(n);
+    const stack=[];
+    const seed=i=>{if(!flooded[i]&&Math.abs(lum[i]-bgAdj)<=tol){flooded[i]=1;stack.push(i);}};
+    for(let x=0;x<w;x++){seed(x);seed((h-1)*w+x);}
+    for(let y=0;y<h;y++){seed(y*w);seed(y*w+w-1);}
+    while(stack.length){
+      const i=stack.pop(),x=i%w,y=(i/w)|0;
+      if(x>0  &&!flooded[i-1]&&Math.abs(lum[i-1]-bgAdj)<=tol){flooded[i-1]=1;stack.push(i-1);}
+      if(x<w-1&&!flooded[i+1]&&Math.abs(lum[i+1]-bgAdj)<=tol){flooded[i+1]=1;stack.push(i+1);}
+      if(y>0  &&!flooded[i-w]&&Math.abs(lum[i-w]-bgAdj)<=tol){flooded[i-w]=1;stack.push(i-w);}
+      if(y<h-1&&!flooded[i+w]&&Math.abs(lum[i+w]-bgAdj)<=tol){flooded[i+w]=1;stack.push(i+w);}
+    }
+  }
+  // Mirror of the erase mask (black = erased), sampled at display size.
+  let md=null;
+  if(imgMaskDirty&&imgMaskCv){
+    const t=document.createElement('canvas');t.width=w;t.height=h;
+    const tc=t.getContext('2d');tc.drawImage(imgMaskCv,0,0,w,h);
+    md=tc.getImageData(0,0,w,h).data;
+  }
+  for(let i=0;i<d.length;i+=4){
+    const a=d[i+3]/255; // composite onto black, like the server does
+    const y=Math.round((0.299*d[i]+0.587*d[i+1]+0.114*d[i+2])*a);
+    let v=lut[y];
+    if(flooded&&flooded[i>>2])v=0;
+    if(md&&md[i]<128)v=0;
+    d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+// ---------- erase mask (manual background removal) ----------
+// Painted at SOURCE resolution: white = keep, black = erased. Sent to
+// the server as a PNG data URL; the server zeroes those cells.
+let imgMaskCv=null,imgMaskDirty=false,imgEraseMode=false;
+function imgMaskInit(w,h){
+  imgMaskCv=document.createElement('canvas');
+  imgMaskCv.width=w;imgMaskCv.height=h;
+  const mc=imgMaskCv.getContext('2d');
+  mc.fillStyle='#fff';mc.fillRect(0,0,w,h);
+  imgMaskDirty=false;imgEraseMode=false;
+  $('btnImgErase').textContent='Erase tool: off';
+  $('btnImgErase').classList.remove('primary');
+  $('imgPrev').style.cursor='default';
+  updateMaskInfo();
+}
+function updateMaskInfo(){
+  $('imgMaskInfo').textContent=imgMaskDirty?'erase active':'turn on the erase tool and drag on the picture to remove areas';
+}
+function imgMaskData(){return imgMaskDirty?imgMaskCv.toDataURL('image/png'):null;}
+on('btnImgErase',()=>{
+  if(!imgMaskCv){log('load an image first');return;}
+  imgEraseMode=!imgEraseMode;
+  $('btnImgErase').textContent='Erase tool: '+(imgEraseMode?'ON — drag on the picture':'off');
+  $('btnImgErase').classList.toggle('primary',imgEraseMode);
+  $('imgPrev').style.cursor=imgEraseMode?'crosshair':'default';
+});
+$('imgBrush').oninput=()=>{$('imgBrushVal').textContent=$('imgBrush').value;};
+on('btnImgMaskClear',()=>{
+  if(!imgMaskCv)return;
+  const mc=imgMaskCv.getContext('2d');
+  mc.fillStyle='#fff';mc.fillRect(0,0,imgMaskCv.width,imgMaskCv.height);
+  imgMaskDirty=false;updateMaskInfo();drawImgPreview();updateImgEst();
+});
+$('imgBgRemove').onchange=()=>{drawImgPreview();updateImgEst();};
+$('imgBgTol').oninput=()=>{$('imgBgTolVal').textContent=$('imgBgTol').value;
+  drawImgPreview();updateImgEst();};
+(function(){
+  // Paint strokes on the thumbnail canvas while the erase tool is on.
+  const c=$('imgPrev');
+  let painting=false,lastP=null;
+  function pos(e){
+    const r=c.getBoundingClientRect();
+    return{x:(e.clientX-r.left)*imgMaskCv.width/r.width,
+           y:(e.clientY-r.top)*imgMaskCv.height/r.height};
+  }
+  function strokeTo(p){
+    const mc=imgMaskCv.getContext('2d');
+    const r=c.getBoundingClientRect();
+    const rad=Math.max(1,(parseFloat($('imgBrush').value)||24)*
+      (imgMaskCv.width/Math.max(1,r.width))/2);
+    mc.strokeStyle='#000';mc.fillStyle='#000';
+    mc.lineCap='round';mc.lineJoin='round';mc.lineWidth=rad*2;
+    if(lastP){mc.beginPath();mc.moveTo(lastP.x,lastP.y);
+      mc.lineTo(p.x,p.y);mc.stroke();}
+    else{mc.beginPath();mc.arc(p.x,p.y,rad,0,7);mc.fill();}
+    lastP=p;imgMaskDirty=true;
+  }
+  c.addEventListener('pointerdown',e=>{
+    if(!imgEraseMode||!imgMaskCv)return;
+    e.preventDefault();painting=true;lastP=null;
+    if(c.setPointerCapture)c.setPointerCapture(e.pointerId);
+    strokeTo(pos(e));drawImgPreview();
+  });
+  c.addEventListener('pointermove',e=>{
+    if(!painting)return;strokeTo(pos(e));drawImgPreview();
+  });
+  const end=()=>{if(!painting)return;painting=false;lastP=null;
+    updateMaskInfo();updateImgEst();};
+  c.addEventListener('pointerup',end);
+  c.addEventListener('pointercancel',end);
+})();
+// Instant WYSIWYG thumbnail.
+function drawImgPreview(){
+  const f=window._imgFile;if(!f)return;
+  const c=$('imgPrev'),ctx=c.getContext('2d');
+  const im=new Image();
+  im.onload=()=>{
+    const sc=Math.min(440/im.width,330/im.height,1);
+    c.width=Math.max(1,Math.round(im.width*sc));
+    c.height=Math.max(1,Math.round(im.height*sc));
+    ctx.filter='none';
+    const cp=imgCopies[imgSel]||{};
+    ctx.save();
+    if(cp.mx||cp.my){ctx.translate(cp.mx?c.width:0,cp.my?c.height:0);
+      ctx.scale(cp.mx?-1:1,cp.my?-1:1);}
+    ctx.drawImage(im,0,0,c.width,c.height);
+    applyTonePreview(ctx,c.width,c.height);
+    ctx.restore();
+  };
+  im.src=URL.createObjectURL(f);
+}
+$('imgFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  window._imgFile=f;
+  try{
+    const r=await fetch('/api/image/upload',{method:'POST',
+      headers:{'X-File-Name':encodeURIComponent(f.name)},body:f});
+    const j=await r.json();
+    if(j.error)throw new Error(j.error);
+    imgName=j.name;imgAspect=j.width/j.height;
+    imgMaskInit(j.width,j.height);
+    // first upload seeds one image copy at the current placement;
+    // later uploads keep existing copies and just re-align the inputs
+    if(!imgCopies.length)imgCopies=[{x:0,y:0}];
+    imgSel=Math.max(0,Math.min(imgSel,imgCopies.length-1));
+    if(imgCopies.length===1)writeImgInputsToSel();
+    syncImgInputs();
+    $('imgInfo').textContent=j.name+' — '+j.width+'×'+j.height+' px '+j.format;
+    drawImgPreview();fitImgSize();updateImgEst();drawGrid();
+    setDis('btnImgEtch',false);
+    log('image loaded: '+j.name+' ('+j.width+'×'+j.height+', '+j.format+')');
+  }catch(err){log('image upload error: '+err.message);}
+};
+$('imgInvert').onchange=()=>{drawImgPreview();updateImgEst();};
+let imgEstTimer=null;
+function updateImgEst(){
+  if(!imgName){$('imgEst').textContent='';return;}
+  clearTimeout(imgEstTimer);
+  imgEstTimer=setTimeout(async()=>{
+    try{const p=imgParams();p.stats_only=true;
+      p.clip=pieceClipGeom();
+      const j=await api('image/gcode',p);
+      $('imgEst').textContent='≈ '+j.est_minutes+' min, '+j.lines+' lines, '+
+        j.stats.burn_pct+'% burned';}
+    catch(e){$('imgEst').textContent='';}
+  },300);
+}
+// Keep the etch the same shape as the source image: while the lock is
+// on, editing one dimension rescales the other to the image's aspect.
+function keepImgAspect(which){
+  if(!$('imgLock').checked||!imgAspect)return;
+  const w=parseFloat($('imgW').value)||0,h=parseFloat($('imgH').value)||0;
+  if(which==='w')$('imgH').value=Math.max(5,Math.round(w/imgAspect*10)/10);
+  else $('imgW').value=Math.max(5,Math.round(h*imgAspect*10)/10);
+}
+['imgW','imgH','imgPower','imgFeed','imgStep'].forEach(id=>{
+  $(id).oninput=()=>{
+    if(id==='imgW'||id==='imgH')keepImgAspect(id);
+    updateImgEst();drawGrid();};});
+['imgContrast','imgBrightness','imgBlack','imgWhite'].forEach(id=>{
+  $(id).oninput=()=>{$(id+'Val').textContent=$(id).value;
+    drawImgPreview();updateImgEst();};});
+$('imgGamma').oninput=()=>{drawImgPreview();updateImgEst();};
+['imgX','imgY'].forEach(id=>{
+  $(id).oninput=()=>{writeImgInputsToSel();updateImgEst();drawGrid();};});
+// ---- material presets: pick a material to preload power/feed/detail ----
+let matList={builtin:[],custom:[]};
+function matFind(val){
+  const i=val.indexOf(':');
+  if(i<0)return null;
+  const src=val.slice(0,i)==='b'?matList.builtin:matList.custom;
+  const name=val.slice(i+1);
+  for(const m of src)if(m.name===name)return m;
+  return null;
+}
+function matApply(m){
+  if(!m){$('matReadout').textContent='no material selected';return;}
+  const e=m.etch||{},c=m.cut||null;
+  $('matReadout').textContent=m.name+' — etch '+(e.power!=null?e.power:'?')+
+    ' % / '+(e.feed!=null?e.feed:'?')+' mm/min / step '+
+    (e.step!=null?e.step:'?')+(c?' · cut '+c.power+' % / '+c.feed+
+    ' mm/min ×'+(c.passes||1):' · mark only')+(m.note?' — '+m.note:'');
+  $('imgPower').value=String(e.power!=null?e.power:85);
+  $('imgFeed').value=String(e.feed!=null?e.feed:1500);
+  const st=String(e.step!=null?e.step:0.25);const sel=$('imgStep');
+  let have=false;
+  for(const o of (sel.options||[]))if(o.value===st)have=true;
+  if(!have){const o=document.createElement('option');o.value=st;
+    o.textContent=st+' mm';sel.appendChild(o);}
+  sel.value=st;
+  // the material's cut settings preload the vector cut controls too
+  if(c){
+    $('svgPower').value=String(c.power);
+    $('svgFeed').value=String(c.feed);
+    $('svgPasses').value=String(c.passes||1);
+  }
+  $('matInfo').textContent=m.note||'';
+  drawImgPreview();updateImgEst();
+  if(imgName)refreshImgPreview();
+}
+function matFill(){
+  const sel=$('imgMaterial');
+  sel.innerHTML='';
+  const ph=document.createElement('option');
+  ph.value='';ph.textContent='— choose a material —';sel.appendChild(ph);
+  const add=(m,grp)=>{const o=document.createElement('option');
+    o.value=grp+':'+m.name;o.textContent=m.name;
+    o.title=m.note||'';sel.appendChild(o);};
+  (matList.builtin||[]).forEach(m=>add(m,'b'));
+  (matList.custom||[]).forEach(m=>add(m,'c'));
+  const co=document.createElement('option');
+  co.value='custom-new';co.textContent='＋ New custom material…';
+  sel.appendChild(co);
+}
+async function matLoad(){
+  try{matList=await api('materials');matFill();}catch(e){}
+}
+function matEditorLoad(m,mode){
+  // mode: 'new' | 'builtin' | 'custom'
+  const ed=$('matEditor');
+  ed.style.display='';
+  $('matEditorTitle').textContent=
+    mode==='new'?'New custom material':
+    mode==='builtin'?
+    'Material settings (built-in original — saving creates a new material)':
+    'Custom material';
+  const e=(m&&m.etch)||null,c=(m&&m.cut)||null;
+  $('matName').value=mode==='new'?'':(m?m.name:'');
+  $('matPower').value=String(e?e.power:50);
+  $('matFeed').value=String(e?e.feed:1500);
+  $('matStep').value=String(e?e.step:0.25);
+  $('matCutPower').value=c?String(c.power):(mode==='new'?'80':'');
+  $('matCutFeed').value=c?String(c.feed):(mode==='new'?'300':'');
+  $('matCutPasses').value=c?String(c.passes||1):(mode==='new'?'2':'');
+  $('matNote').value=m&&m.note?m.note:'';
+  $('matDelete').style.display=mode==='custom'?'':'none';
+  $('matSave').textContent=mode==='custom'?'Save':'Save as new material';
+  $('matInfo').textContent=
+    mode==='builtin'?'built-in: the original stays untouched':'';
+}
+$('imgMaterial').onchange=()=>{
+  const v=$('imgMaterial').value;
+  if(!v){$('matEditor').style.display='none';matApply(null);return;}
+  if(v==='custom-new'){matEditorLoad(null,'new');return;}
+  const m=matFind(v);
+  if(!m){$('matEditor').style.display='none';matApply(null);return;}
+  matEditorLoad(m,v.indexOf('b:')===0?'builtin':'custom');
+  matApply(m);
+};
+// Live-apply editor tweaks to the etch/cut inputs so the next job uses
+// whatever the user currently sees, without needing to press Save.
+function matEditorApply(){
+  const v=$('imgMaterial').value;
+  if(!v||v==='custom-new')return;
+  const p=parseFloat($('matPower').value);
+  const f=parseFloat($('matFeed').value);
+  const st=parseFloat($('matStep').value);
+  if(p>0)$('imgPower').value=String(p);
+  if(f>0)$('imgFeed').value=String(f);
+  if(st>0){
+    const sel=$('imgStep');const sv=String(st);let have=false;
+    for(const o of (sel.options||[]))if(o.value===sv)have=true;
+    if(!have){const o=document.createElement('option');o.value=sv;
+      o.textContent=sv+' mm';sel.appendChild(o);}
+    sel.value=sv;
+  }
+  const cp=parseFloat($('matCutPower').value);
+  const cf=parseFloat($('matCutFeed').value);
+  const cx=parseInt($('matCutPasses').value,10);
+  if(cp>0)$('svgPower').value=String(cp);
+  if(cf>0)$('svgFeed').value=String(cf);
+  if(cx>0)$('svgPasses').value=String(cx);
+  updateImgEst();
+}
+['matPower','matFeed','matStep','matCutPower','matCutFeed',
+ 'matCutPasses'].forEach(id=>{
+  const el=$(id);
+  if(el&&el.addEventListener)el.addEventListener('input',matEditorApply);
+});
+on('matSave',async()=>{
+  const mat={name:$('matName').value.trim(),
+    note:$('matNote').value.trim(),
+    etch:{power:parseFloat($('matPower').value)||50,
+      feed:parseFloat($('matFeed').value)||1500,
+      step:parseFloat($('matStep').value)||0.25}};
+  const cp=parseFloat($('matCutPower').value);
+  const cf=parseFloat($('matCutFeed').value);
+  const cx=parseInt($('matCutPasses').value,10);
+  if(cp>0&&cf>0)mat.cut={power:cp,feed:cf,passes:cx>0?cx:1};
+  if(!mat.name){$('matInfo').textContent='give it a name first';return;}
+  const cur=$('imgMaterial').value;
+  const wasBuiltin=cur.indexOf('b:')===0;
+  try{await api('materials',{action:'save',mat:mat});
+    await matLoad();
+    const sel=$('imgMaterial');
+    for(const o of (sel.options||[]))
+      if(o.value==='c:'+mat.name)sel.value=o.value;
+    const saved=matFind('c:'+mat.name);
+    matEditorLoad(saved,'custom');
+    matApply(saved);
+    log(wasBuiltin?
+      'saved as new material: '+mat.name+' (built-in kept)':
+      'material saved: '+mat.name);
+  }catch(e){$('matInfo').textContent='save failed: '+e.message;}
+});
+on('matDelete',async()=>{
+  const m=matFind($('imgMaterial').value);
+  if(!m)return;
+  try{await api('materials',{action:'delete',name:m.name});
+    await matLoad();log('material deleted: '+m.name);
+  }catch(e){log('delete failed: '+e.message);}
+});
+matLoad();
+// ---- file menu (hamburger): save / open project ----
+$('btnFileMenu').onclick=()=>{const m=$('fileMenu');m.hidden=!m.hidden;};
+window.addEventListener('click',ev=>{
+  const m=$('fileMenu');
+  if(m&&!m.hidden&&ev.target.id!=='btnFileMenu')m.hidden=true;
+});
+// Regenerate the full path preview (also called after dragging the
+// placement rectangle so the preview follows the new position).
+async function refreshImgPreview(){
+  if(!imgName)return;
+  try{
+    const j=await api('image/gcode',imgParams());
+    loadToolpath(j.gcode);
+    $('imgEst').textContent='≈ '+j.est_minutes+' min, '+j.lines+' lines';
+    log('image path: '+j.lines+' lines, ≈'+j.est_minutes+' min ('+
+      j.stats.cols+'×'+j.stats.rows+' cells, '+j.stats.burn_pct+'% burned)');
+  }catch(e){log('image preview error: '+e.message);}
+}
+on('btnImgPreview',()=>{
+  if(!imgName){log('load an image first');return;}
+  refreshImgPreview();});
+// Restore every conversion control to its shipped default. Size and
+// placement (W/H/X/Y) are left alone — they're where the etch goes,
+// not how it looks.
+function resetImgDefaults(){
+  $('imgContrast').value='25';$('imgBrightness').value='15';
+  $('imgGamma').value='1.0';$('imgBlack').value='10';
+  $('imgWhite').value='100';$('imgPower').value='85';
+  $('imgFeed').value='1500';$('imgStep').value='0.1';
+  $('imgInvert').checked=true;$('imgLock').checked=true;
+  $('imgContrastVal').textContent='25';
+  $('imgBrightnessVal').textContent='15';
+  $('imgBlackVal').textContent='10';
+  $('imgWhiteVal').textContent='100';
+  drawImgPreview();updateImgEst();
+  if(imgName)refreshImgPreview();
+  log('image settings reset to defaults');
+}
+on('btnImgReset',resetImgDefaults);
+on('btnImgEtch',async()=>{
+  if(!imgName)return;
+  // the etch is placed at the selected copy's board position, converted
+  // to work coordinates; "etch every copy" repeats it at each copy
+  const c=imgCopies[imgSel]||{x:0,y:0};
+  const wb=workFromBoard(c.x,c.y);
+  const where=offsetActive?'the piece corner':'the board home corner';
+  const batch=($('imgBatch')&&$('imgBatch').checked&&imgCopies.length>1)?
+    {pieces:imgCopies.map(q=>({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my})),
+      active:imgSel}:{};
+  const what='Etch this image'+(batch.pieces?
+    ' at all '+batch.pieces.length+' copies':' at ('+
+    Math.round(c.x)+', '+Math.round(c.y)+')')+
+    ' — '+wb[0]+', '+wb[1]+' from '+where+'? Make sure the material is '+
+    'placed and the head is clear.';
+  if(!confirm(what))return;
+  try{const j=await api('image/etch',
+    Object.assign(imgParams(),{x:wb[0],y:wb[1]},batch,
+      {clip:pieceClipGeom(c)}));
+    log('image etch started — about '+j.est_minutes+' min ('+j.lines+' lines)');}
+  catch(e){log('image etch error: '+e.message);}
+});
+// ---- SVG vector cut -------------------------------------------------
+async function svgLoad(f){
+  const txt=await f.text();
+  const r=await fetch('/api/svg/upload',{method:'POST',
+    headers:{'X-File-Name':encodeURIComponent(f.name)},body:txt});
+  const j=await r.json();
+  if(j.error)throw new Error(j.error);
+  svgDoc=j;
+  $('svgInfo').textContent=j.name+' — '+j.shapes+' shapes, '+
+    j.w_mm+'×'+j.h_mm+' mm native';
+  $('svgW').value=j.w_mm||100;
+  setDis('btnSvgCut',false);
+  svgPreview();
+}
+let svgPrevT=null;
+function svgPreview(){
+  if(!svgDoc)return;
+  clearTimeout(svgPrevT);
+  svgPrevT=setTimeout(async()=>{
+    try{
+      const j=await api('svg/preview',{name:svgDoc.name,
+        width_mm:parseFloat($('svgW').value)||svgDoc.w_mm,
+        x:parseFloat($('svgX').value)||0,
+        y:parseFloat($('svgY').value)||0});
+      svgLoops=j.loops||[];
+      drawGrid();
+    }catch(e){}
+  },250);
+}
+on('btnSvgLoad',()=>$('svgFile').click());
+$('svgFile').onchange=e=>{const f=e.target.files[0];
+  if(f)svgLoad(f).catch(err=>log('svg: '+err.message));};
+['svgW','svgX','svgY'].forEach(id=>{$(id).oninput=svgPreview;});
+on('btnSvgCut',async()=>{
+  if(!svgDoc)return;
+  const batch=($('imgBatch')&&$('imgBatch').checked&&imgCopies.length>1)?
+    {pieces:imgCopies.map(q=>({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my})),
+      active:imgSel}:{};
+  const params={name:svgDoc.name,
+    width_mm:parseFloat($('svgW').value)||svgDoc.w_mm,
+    x:parseFloat($('svgX').value)||0,
+    y:parseFloat($('svgY').value)||0,
+    passes:parseInt($('svgPasses').value,10)||1,
+    feed:parseFloat($('svgFeed').value)||300,
+    power:parseFloat($('svgPower').value)||80,
+    kerf:$('svgKerfDir').value==='none'?0:(parseFloat($('svgKerf').value)||0),
+    kerf_dir:$('svgKerfDir').value};
+  const where=offsetActive?'the piece corner':'the board home corner';
+  if(!confirm('Cut the SVG'+(batch.pieces?' at all '+batch.pieces.length+
+    ' copies':' at ('+params.x+', '+params.y+') from '+where)+
+    ' with '+params.passes+' pass(es)? Material and focus first.')
+  )return;
+  try{const j=await api('svg/cut',Object.assign(params,batch));
+    log('svg cut started — about '+j.est_minutes+' min ('+j.lines+' lines)');}
+  catch(e){log('svg cut error: '+e.message);}
+});
+// ---- text tool ----------------------------------------------------
+function txtParams(){return{
+  text:String($('txtText').value||''),
+  size_mm:parseFloat($('txtSize').value)||20,
+  font:$('txtFont').value||'sans',
+  x:parseFloat($('txtX').value)||0,
+  y:parseFloat($('txtY').value)||0};}
+on('btnTxtPreview',async()=>{
+  if(!String($('txtText').value).trim()){log('type some text first');
+    return;}
+  try{
+    const j=await api('text/preview',txtParams());
+    svgLoops=j.loops||[];drawGrid();
+    $('txtInfo').textContent=svgLoops.length+
+      ' contours on the canvas';
+  }catch(e){log('text preview error: '+e.message);}});
+on('btnTxtCut',async()=>{
+  const p=txtParams();
+  if(!p.text.trim()){log('type some text first');return;}
+  const power=Math.max(1,parseFloat($('txtPower').value)||80);
+  const feed=Math.max(1,parseFloat($('txtFeed').value)||300);
+  const passes=Math.max(1,parseInt($('txtPasses').value)||1);
+  if(!confirm('Cut the text "'+p.text+'" at '+p.size_mm+' mm — '+
+    power+'% / '+feed+' mm/min, '+passes+' pass(es)? Material and '+
+    'focus first.'))return;
+  try{
+    const j=await api('text/cut',Object.assign(p,{power,feed,passes}));
+    log('text cut started — about '+j.est_minutes+' min ('+
+      j.lines+' lines)');
+  }catch(e){log('text cut error: '+e.message);}});
+async function loadPiece(){
+  try{const j=await api('pieces');
+    if(j&&j.pieces&&j.pieces.length){
+      pieces=j.pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
+        shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null}));actIdx=0;
+      piece=pieces[0];
+      if(j.imgCopies&&j.imgCopies.length){
+        imgCopies=j.imgCopies.map(c=>({x:c.x,y:c.y,mx:!!c.mx,my:!!c.my}));
+        imgSel=0;syncImgInputs();}
+      syncPieceInputs();updPiecesInfo();drawGrid();return;}
+  }catch(e){}
+  try{const j=await api('piece');
+    if(j&&j.x!=null&&j.w!=null){
+      pieces=[{x:j.x,y:j.y,w:j.w,h:j.h,shape:j.shape||'rect',
+        r:j.r||0}];actIdx=0;piece=pieces[0];
+      syncPieceInputs();drawGrid();}
+  }catch(e){}
+}
+
+// ---------- workspace setup wizard ----------
+const PROBE_JUMP=400, JUMP_FEED=1500, COARSE_MM=10, FINE_MM=5, PROBE_FEED=600;
+let setupAxis=null, setupLast=null, setupLimits={};
+let setupStepMm=null, setupJumpUncertain=false;
+function setupOpen(){$('setupOverlay').style.display='flex';setupIntro();}
+function setupClose(){$('setupOverlay').style.display='none';}
+function setupRender(html,buttons){
+  $('setupBody').innerHTML=html;
+  const bb=$('setupBtns');bb.innerHTML='';
+  buttons.forEach(([label,cls,fn])=>{const b=document.createElement('button');
+    b.textContent=label;if(cls)b.className=cls;b.onclick=()=>tap(b,fn);bb.appendChild(b);});
+}
+function fmt1(v){return (Math.round(v*10)/10).toString();}
+async function loadWorkspace(){
+  try{const j=await api('workspace');
+    if(j&&j.x_max!=null&&j.y_max!=null){
+      $('wsInfo').textContent='Usable area: '+fmt1(j.x_max)+' × '+fmt1(j.y_max)+' mm';
+      $('wsInfo').dataset.set='1';
+      boardWs=j;
+    }else{$('wsInfo').textContent='Workspace not measured yet — run Workspace setup.';
+      delete $('wsInfo').dataset.set;boardWs=null;}
+    drawGrid();updateGridEst();
+  }catch(e){}
+}
+function setupIntro(){
+  setupRender(
+    '<p>This finds the machine&rsquo;s real travel limits. There are no endstops, '+
+    'so we probe and you tell us when it starts grinding.</p>'+
+    '<p><b>Step 1:</b> move the head by hand to the front-left corner and set home.</p>'+
+    '<p><b>Steps 2&ndash;3:</b> for each axis the head first jumps near the end '+
+    '(we know roughly how far it travels), then creeps forward in small steps. '+
+    'Click <i>Grinding / blocked</i> when you hear it stall.</p>'+
+    '<p>Already know the sizes? Type them instead:</p>'+
+    '<div class="row">X <input type="number" id="manX" min="1" style="width:100px" placeholder="mm"> '+
+    'Y <input type="number" id="manY" min="1" style="width:100px" placeholder="mm"></div>',
+    [['Start guided setup','primary',setupHomeStep],
+     ['Save typed sizes','',setupManualSave]]);
+}
+async function setupHomeStep(){
+  setupRender(
+    '<p>Move the laser head <b>by hand</b> to the <b>front-left corner</b> '+
+    '(closest to you, on the left; gently against the frame if you can).</p>'+
+    '<p>Then click <i>This is home</i>. The app will mark this spot as work (0,&nbsp;0).</p>',
+    [['This is home','primary',async()=>{
+      try{await api('setup/home');log('home set at current position (setup)');setupAxisStep('x');}
+      catch(e){log('setup error: '+e.message);}}]]);
+}
+function probeHtml(){
+  const dir=setupAxis==='x'?'X (left → right)':'Y (front → back)';
+  return '<p><b>Find the '+setupAxis.toUpperCase()+' limit</b> — moving '+dir+
+    ', '+setupStepMm+' mm per step.</p>'+
+    '<p>Watch the head and listen. Click <i>Step</i> to move another '+setupStepMm+
+    ' mm, or <i>Grinding / blocked</i> when it stalls or hits the frame.</p>'+
+    '<p class="pos">Work position: <span id="setupPos">-</span></p>';
+}
+function probeArm(extra){
+  setupRender(probeHtml()+(extra?'<p>'+extra+'</p>':''),
+    [['Step +'+setupStepMm+' mm','primary',probeStep],
+     ['Grinding / blocked','',probeGrinding]]);
+  updateSetupPos();
+}
+function setupAxisStep(axis){
+  setupAxis=axis;setupLast=null;setupStepMm=null;setupJumpUncertain=false;
+  setupRender(
+    '<p><b>Find the '+axis.toUpperCase()+' limit.</b></p>'+
+    '<p>We know roughly how far it travels, so the fast way is to jump near '+
+    'the end, then creep forward until it grinds.</p>'+
+    '<p class="pos">Work position: <span id="setupPos">-</span></p>',
+    [['Jump near the limit ('+PROBE_JUMP+' mm)','primary',probeJump],
+     ['Creep from home ('+COARSE_MM+' mm steps)','',()=>{
+        setupStepMm=COARSE_MM;
+        probeArm('Creeping from home. Each click moves '+COARSE_MM+' mm; '+
+          'click <i>Grinding / blocked</i> when it stalls.');
+     }]]);
+  updateSetupPos();
+}
+async function updateSetupPos(){
+  try{const j=await api('status');
+    if(j.wpos&&$('setupPos'))$('setupPos').textContent=j.wpos.map(v=>fmt1(v)).join(', ');}
+  catch(e){}
+}
+async function probeJump(){
+  setupStepMm=FINE_MM;
+  try{
+    const j=await api('setup/jump',{axis:setupAxis,to:PROBE_JUMP,feed:JUMP_FEED});
+    const idx=setupAxis==='x'?0:1;
+    if(j.wpos)setupLast=j.wpos[idx];
+    setupJumpUncertain=true;
+    setupRender(probeHtml()+
+      '<p>Jumped to about '+PROBE_JUMP+' mm. <b>Did it move freely, or did you '+
+      'hear grinding during the jump?</b></p>',
+      [['It moved freely','primary',()=>{
+          setupJumpUncertain=false;
+          probeArm('Creeping now: '+FINE_MM+' mm per click.');
+        }],
+       ['Grinding / blocked','',probeGrinding]]);
+    updateSetupPos();
+  }catch(e){log('jump error: '+e.message);}
+}
+async function probeStep(){
+  const idx=setupAxis==='x'?0:1;
+  try{
+    const j=await api('setup/probe',{axis:setupAxis,mm:setupStepMm,feed:PROBE_FEED});
+    if(j.wpos)setupLast=j.wpos[idx];
+    if(setupLast!=null&&setupLast>600){
+      setupRender('<p>Position passed 600 mm — something is off. Close this and check the position.</p>',
+        [['Close','',setupClose]]);
+      return;
+    }
+    probeArm('At '+fmt1(setupLast)+' mm. Another step, or did it grind?');
+  }catch(e){log('probe error: '+e.message);}
+}
+async function probeGrinding(){
+  if(setupLast==null){probeArm();return;}
+  if(setupJumpUncertain){await probeRecover();return;}
+  const limit=setupLast-setupStepMm;
+  setupLimits[setupAxis]=limit;
+  try{await api('setup/probe',{axis:setupAxis,mm:-setupStepMm,feed:PROBE_FEED});}catch(e){}
+  if(setupAxis==='x'){
+    setupRender('<p>Stopped and backed off. <b>X limit ≈ '+fmt1(limit)+
+      ' mm</b> from home (kept a little conservative for safety).</p>'+
+      '<p>Now the same for Y.</p>',
+      [['Find the Y limit','primary',()=>setupAxisStep('y')]]);
+  }else{
+    setupRender('<p>Stopped and backed off. <b>Y limit ≈ '+fmt1(limit)+
+      ' mm</b> from home.</p>',[['Finish','primary',setupDoneStep]]);
+  }
+}
+async function probeRecover(){
+  setupRender('<p>It stalled before reaching '+PROBE_JUMP+' mm, so the real limit '+
+    'is closer than that and the position counter can no longer be trusted.</p>'+
+    '<p>Sending it back home (it will bump gently into the corner), re-syncing, '+
+    'then we creep from home in '+COARSE_MM+' mm steps.</p>',[]);
+  try{
+    await api('command',{gcode:'G90 G1 X0 Y0 F'+JUMP_FEED});
+    for(let i=0;i<120;i++){
+      await new Promise(r=>setTimeout(r,1000));
+      const j=await api('status');
+      if(j.connected&&j.state==='Idle')break;
+    }
+    await api('setup/home');
+    log('re-synced at home after jump stall');
+    setupStepMm=COARSE_MM;setupJumpUncertain=false;setupLast=null;
+    probeArm('Back home and re-synced. Creeping in '+COARSE_MM+' mm steps.');
+  }catch(e){log('recovery error: '+e.message);}
+}
+function setupDoneStep(){
+  const x=setupLimits.x!=null?fmt1(setupLimits.x):'?';
+  const y=setupLimits.y!=null?fmt1(setupLimits.y):'?';
+  setupRender('<p><b>Setup complete.</b> Usable area: <b>'+x+' × '+y+' mm</b> '+
+    'from your front-left home.</p>'+
+    '<p>Save it? The app will remember it and update the controller&rsquo;s '+
+    'max-travel settings.</p>',
+    [['Save workspace','primary',async()=>{
+      try{const j=await api('setup/save',{x_max:setupLimits.x,y_max:setupLimits.y});
+        log('workspace saved: '+fmt1(j.workspace.x_max)+' × '+fmt1(j.workspace.y_max)+' mm');
+        await loadWorkspace();setupClose();}
+      catch(e){log('setup error: '+e.message);}}],
+     ['Skip saving','',setupClose]]);
+}
+function setupManualSave(){
+  const x=parseFloat($('manX').value),y=parseFloat($('manY').value);
+  if(!(x>0&&y>0)){log('enter X and Y sizes first');return;}
+  api('setup/save',{x_max:x,y_max:y}).then(j=>{
+    log('workspace saved (manual): '+fmt1(j.workspace.x_max)+' × '+fmt1(j.workspace.y_max)+' mm');
+    loadWorkspace();setupClose();}).catch(e=>log(e.message));
+}
+on('btnSetup',setupOpen);
+on('btnSetupClose',setupClose);
+
+// ---------- tabs ----------
+function showTab(name){
+  document.querySelectorAll('.tabbtn').forEach(b=>
+    b.classList.toggle('active',b.dataset.tab===name));
+  ['design','jobs','machine','text','materials','setup'].forEach(n=>{
+    const el=$('tab-'+n);
+    if(el)el.style.display=n===name?'grid':'none';});
+  try{localStorage.setItem('atomstack-tab',name);}catch(e){}
+}
+document.querySelectorAll('.tabbtn').forEach(b=>{
+  b.onclick=()=>showTab(b.dataset.tab);});
+try{const t=localStorage.getItem('atomstack-tab');
+  const m={prepare:'design',settings:'machine'},n=m[t]||t;
+  if(['design','jobs','machine','text','materials','setup'].indexOf(n)>=0)
+    showTab(n);}catch(e){}
+// keep Setup pinned to the bottom of the rail, whatever the markup order
+try{const sb=document.querySelector('.rail [data-tab="setup"]');
+  if(sb&&sb.parentNode)sb.parentNode.appendChild(sb);}catch(e){}
+
+// ---------- job tabs (G-code job / Image etching share one card) ----------
+function showJobTab(name){
+  document.querySelectorAll('.subtabbtn').forEach(b=>
+    b.classList.toggle('active',b.dataset.jobtab===name));
+  $('jobtab-gcode').style.display=name==='gcode'?'block':'none';
+  $('jobtab-image').style.display=name==='image'?'block':'none';
+  $('jobtab-svg').style.display=name==='svg'?'block':'none';
+  try{localStorage.setItem('atomstack-jobtab',name);}catch(e){}
+}
+document.querySelectorAll('.subtabbtn').forEach(b=>{
+  b.onclick=()=>showJobTab(b.dataset.jobtab);});
+try{const jt=localStorage.getItem('atomstack-jobtab');
+  if(jt==='image'||jt==='svg')showJobTab(jt);}catch(e){}
+
+// ---------- zoom + global start ----------
+function syncZoom(){$('zoomPct').textContent=Math.round(viewZoom*100)+'%';
+  drawGrid();}
+on('zoomIn',()=>{viewZoom=Math.min(16,viewZoom*1.25);syncZoom();});
+on('zoomOut',()=>{viewZoom=Math.max(0.25,viewZoom/1.25);syncZoom();});
+on('zoomFit',()=>{viewZoom=1;syncZoom();});
+on('btnGo',()=>{
+  const vis=['gcode','image','svg'].filter(n=>
+    $('jobtab-'+n).style.display!=='none')[0]||'gcode';
+  const b=vis==='image'?$('btnImgEtch'):vis==='svg'?$('btnSvgCut'):
+    $('btnStart');
+  if(b&&!b.disabled)b.click();});
+
+// ---------- saved settings backup ----------
+async function loadSavedSettings(){
+  let j;try{j=await api('settings');}catch(e){return;}
+  const g=j.grid;
+  if(g){
+    if(g.spacing!=null)$('gridSpacing').value=g.spacing;
+    if(g.power!=null)$('gridPower').value=g.power;
+    if(g.feed!=null)$('gridFeed').value=g.feed;
+    if(g.major!=null)$('gridMajor').value=g.major;
+    if(g.labels!=null)$('gridLabels').checked=!!g.labels;
+    drawGrid();updateGridEst();
+  }
+  let txt='';
+  if(j.work_origin)txt+='saved home: ('+fmt1(j.work_origin[0])+', '+
+    fmt1(j.work_origin[1])+')';
+  if(j.piece_offset)txt+=(txt?' &middot; ':'')+'piece offset ('+
+    fmt1(j.piece_offset[0])+', '+fmt1(j.piece_offset[1])+')';
+  const n=j.grbl?Object.keys(j.grbl).length:0;
+  if(n)txt+=(txt?' &middot; ':'')+'board backup: '+(j.grbl_saved_at||'saved')+
+    ' ('+n+' settings)';
+  $('backupInfo').innerHTML=txt||'no settings backup yet';
+  updateOffsetState(j.piece_offset);
+}
+function saveGridPrefs(){
+  api('settings/grid',{spacing:parseFloat($('gridSpacing').value)||10,
+    power:parseFloat($('gridPower').value)||20,
+    feed:parseFloat($('gridFeed').value)||1500,
+    major:parseFloat($('gridMajor').value)||0,
+    labels:$('gridLabels').checked?1:0}).catch(()=>{});
+}
+['gridSpacing','gridPower','gridFeed','gridMajor','gridLabels'].forEach(id=>{
+  $(id).onchange=saveGridPrefs;
+});
+on('btnRestoreSettings',async()=>{
+  if(!confirm('Apply the saved board settings backup ($$) to the machine?'))return;
+  try{const j=await api('settings/restore');
+    log('board settings restored ('+j.applied+' applied, '+
+      (j.already_same||0)+' already correct)'+
+      (j.bad&&j.bad.length?' — problems: '+j.bad.join('; '):''));}
+  catch(e){log('restore error: '+e.message);}
+});
+
+setInterval(refreshPorts,3000);refreshPorts();poll();loadWorkspace();loadPiece();
+loadSavedSettings();
+</script><script>
+(function(){
+  const flip=id=>{const e=document.getElementById(id);if(e)e.hidden=!e.hidden;};
+  const bl=document.getElementById('btnLogToggle');
+  if(bl)bl.onclick=()=>flip('logDrawer');
+  const bj=document.getElementById('btnJogToggle');
+  if(bj)bj.onclick=()=>flip('jogDrawer');
+  const bm=document.getElementById('matToggle');
+  if(bm)bm.onclick=()=>flip('matPanel');
+  const im=document.getElementById('imgMaterial');
+  if(im)im.addEventListener('change',()=>{
+    const p=document.getElementById('matPanel');
+    if(p)p.hidden=!im.value;});
+})();
+</script>
+</body></html>

@@ -4494,6 +4494,22 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
+        elif self.path == "/v2":
+            # layout experiment: a second page, served from disk so edits
+            # show up without a restart; the main page above is untouched
+            try:
+                with open(os.path.join(
+                        os.path.dirname(os.path.abspath(__file__)),
+                        "v2.html"), "rb") as f:
+                    body = f.read()
+            except OSError:
+                body = b"<h1>v2.html missing</h1>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/api/ports":
             ports = [
                 {"device": p.device, "description": p.description or ""}
