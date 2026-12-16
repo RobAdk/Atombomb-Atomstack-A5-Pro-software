@@ -3712,8 +3712,8 @@ function applyTonePreview(ctx,w,h){
     for(let p=0;p<n;p++){const i=p*4;
       lum[p]=Math.round((0.299*d[i]+0.587*d[i+1]+0.114*d[i+2])*(d[i+3]/255));}
     const s=[];
-    for(let x=0;x<w;x+=2){s.push(lum[x]);s.push(lum((h-1)*w+x));}
-    for(let y=0;y<h;y+=2){s.push(lum(y*w));s.push(lum(y*w+w-1));}
+    for(let x=0;x<w;x+=2){s.push(lum[x]);s.push(lum[(h-1)*w+x]);}
+    for(let y=0;y<h;y+=2){s.push(lum[y*w]);s.push(lum[y*w+w-1]);}
     s.sort((a,b)=>a-b);bgAdj=s[s.length>>1];
     // Flood fill from the border (within tolerance): only background
     // connected to the image edge is removed, matching the server.
@@ -3741,9 +3741,13 @@ function applyTonePreview(ctx,w,h){
     const a=d[i+3]/255; // composite onto black, like the server does
     const y=Math.round((0.299*d[i]+0.587*d[i+1]+0.114*d[i+2])*a);
     let v=lut[y];
+    const erased=!!md&&md[i]<128;
     if(flooded&&flooded[i>>2])v=0;
-    if(md&&md[i]<128)v=0;
+    if(erased)v=0;
     d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
+    // hand-erased cells get a red tint so strokes stay visible even
+    // where background removal already blanked the same area out
+    if(erased){d[i]=205;d[i+1]=45;d[i+2]=75;}
   }
   ctx.putImageData(img,0,0);
 }
