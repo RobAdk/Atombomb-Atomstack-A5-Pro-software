@@ -1505,7 +1505,7 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
                       black_pct=10.0, white_pct=100.0,
                       x_mm=0.0, y_mm=0.0,
                       bg_remove=False, bg_tol=25.0, mask_b64=None,
-                      clip=None):
+                      clip=None, mirror_x=False, mirror_y=False):
     """G-code that raster-etches an uploaded image onto material.
 
     The image is resampled to one cell per `step` mm and burned as
@@ -1532,6 +1532,13 @@ def build_image_gcode(name, width_mm=120.0, height_mm=90.0, invert=True,
         contrast=contrast, brightness=brightness, gamma=gamma,
         black_pct=black_pct, white_pct=white_pct,
         bg_remove=bg_remove, bg_tol=bg_tol, mask_b64=mask_b64)
+    # Per-copy mirroring (the UI's Flip buttons): reverse the sampled
+    # matrix before any clipping/serpentine runs, so the burn geometry
+    # is the mirror image of the unmirrored etch.
+    if mirror_x:
+        rows_px = [list(r)[::-1] for r in rows_px]
+    if mirror_y:
+        rows_px = list(rows_px)[::-1]
     s_max = max(1, min(1000, int(round(float(power_pct) * 10))))
     feed = max(1.0, float(feed))
     x_mm = float(x_mm)
@@ -2050,13 +2057,13 @@ border-radius:8px;padding:9px 20px;font-size:14px;font-weight:600}
         <button id="btnCutPiece" title="Cut the selected piece outline using the SVG cut power / feed / passes">Cut outline</button>
         <span class="pos">image etches clip to the piece outline</span>
       </div>
-      <div class="row" title="Ctrl-click pieces in the Objects list to select several">
+      <div class="row" title="Ctrl-click pieces or image copies in the Objects list to select several">
         <button id="btnAlignL" disabled title="Align the left edges of all selected pieces">Align L</button>
         <button id="btnAlignR" disabled title="Align the right edges of all selected pieces">Align R</button>
         <button id="btnAlignT" disabled title="Align the top edges of all selected pieces">Align T</button>
         <button id="btnAlignB" disabled title="Align the bottom edges of all selected pieces">Align B</button>
-        <button id="btnFlipH" disabled title="Mirror the selected pieces left-to-right">Flip H</button>
-        <button id="btnFlipV" disabled title="Mirror the selected pieces top-to-bottom">Flip V</button>
+        <button id="btnFlipH" disabled title="Mirror the selected image copies left-to-right">Flip H</button>
+        <button id="btnFlipV" disabled title="Mirror the selected image copies top-to-bottom">Flip V</button>
       </div>
       <div class="row" title="These values replace the material's settings for this piece only">
         <label><input type="checkbox" id="ovrOn"> Override for this piece</label>
@@ -2789,13 +2796,16 @@ function updPiecesInfo(){
     (imgCopies.length>1?'copies':'copy'):'no image yet');
   const d=$('btnDelPiece');if(d)d.disabled=false;
   const many=selP.size>1;
-  ['btnAlignL','btnAlignR','btnAlignT','btnAlignB','btnFlipH',
-   'btnFlipV'].forEach(id=>{const b=$(id);if(b)b.disabled=!many;});
+  ['btnAlignL','btnAlignR','btnAlignT','btnAlignB'].forEach(id=>{
+    const b=$(id);if(b)b.disabled=!many;});
+  const anyI=selI.size>0;
+  ['btnFlipH','btnFlipV'].forEach(id=>{
+    const b=$(id);if(b)b.disabled=!anyI;});
 }
 function savePieces(){
   try{api('pieces',{pieces:pieces.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h,
     shape:p.shape||'rect',r:p.r||0,ovr:p.ovr||null})),
-    imgCopies:imgCopies.map(c=>({x:c.x,y:c.y}))})
+    imgCopies:imgCopies.map(c=>({x:c.x,y:c.y,mx:!!c.mx,my:!!c.my}))})
     .catch(()=>{});}catch(e){}
 }
 // ---- undo / redo: snapshot the layout before each edit ----
@@ -2803,7 +2813,7 @@ let undoStack=[],redoStack=[],editFocus=null,dragUndoSnap=null;
 function snapState(){return JSON.stringify({
   p:pieces.map(q=>({x:q.x,y:q.y,w:q.w,h:q.h,
     shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null})),
-  c:imgCopies.map(q=>({x:q.x,y:q.y})),a:actIdx,s:imgSel});}
+  c:imgCopies.map(q=>({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my})),a:actIdx,s:imgSel});}
 function pushUndo(s){undoStack.push(s);
   if(undoStack.length>60)undoStack.shift();
   redoStack.length=0;updUndoBtns();}
@@ -2813,7 +2823,7 @@ function applySnap(js){const o=JSON.parse(js);
   o.p.forEach(q=>pieces.push({x:q.x,y:q.y,w:q.w,h:q.h,
     shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null}));
   imgCopies.splice(0,imgCopies.length);
-  o.c.forEach(q=>imgCopies.push({x:q.x,y:q.y}));
+  o.c.forEach(q=>imgCopies.push({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my}));
   actIdx=pieces.length?Math.max(0,Math.min(o.a,pieces.length-1)):-1;
   imgSel=imgCopies.length?Math.max(0,Math.min(o.s,imgCopies.length-1)):0;
   piece=pieces.length?pieces[actIdx]:null;
@@ -2865,12 +2875,16 @@ function renderTree(){
       ' <span class="tdim">'+Math.round(p.w)+'×'+Math.round(p.h)+
       '</span>',sel);
     kids[i].forEach(j=>{
-      s+=row('i',j,'🖼 image copy '+(j+1),selI.has(j));});});
+      s+=row('i',j,'🖼 image copy '+(j+1)+
+        ((imgCopies[j].mx)?' ⇄':'')+((imgCopies[j].my)?' ⇅':''),
+        selI.has(j));});});
   if(off.length){
     s+=row('p',-1,'🖼 Images off-piece <span class="tdim">'+
       off.length+'</span>',selI.size>0&&off.some(j=>selI.has(j)));
     off.forEach(j=>{
-      s+=row('i',j,'🖼 image copy '+(j+1),selI.has(j));});}
+      s+=row('i',j,'🖼 image copy '+(j+1)+
+        ((imgCopies[j].mx)?' ⇄':'')+((imgCopies[j].my)?' ⇅':''),
+        selI.has(j));});}
   t.innerHTML=s;}
 // Click a tree row: piece -> select the piece; image -> select the
 // copy; ctrl-click a piece -> piece plus every image copy on it.
@@ -2949,7 +2963,7 @@ function copySelection(){
     items.push({kind:'p',dx:p.x-ax,dy:p.y-ay,w:p.w,h:p.h,
       shape:p.shape||'rect',r:p.r||0});}
   for(const i of selI){const c=imgCopies[i];
-    items.push({kind:'i',dx:c.x-ax,dy:c.y-ay});}
+    items.push({kind:'i',dx:c.x-ax,dy:c.y-ay,mx:!!c.mx,my:!!c.my});}
   pieceClip={items:items};
   log('copied '+items.length+' item(s) — Ctrl+V or Paste to place');}
 // Paste the clipboard group with its anchor point at (x,y), clamped.
@@ -2967,7 +2981,8 @@ function pasteClipAt(x,y){
     if(it.kind==='p'){pieces.push({x:px,y:py,w:it.w,h:it.h,
       shape:it.shape||'rect',r:it.r||0});
       nP.push(pieces.length-1);}
-    else{imgCopies.push({x:px,y:py});nI.push(imgCopies.length-1);}}
+    else{imgCopies.push({x:px,y:py,mx:!!it.mx,my:!!it.my});
+      nI.push(imgCopies.length-1);}}
   selP=new Set(nP);selI=new Set(nI);
   if(nI.length)imgSel=nI[nI.length-1];
   if(nP.length){actIdx=nP[0];piece=pieces[actIdx];syncPieceInputs();}
@@ -3179,7 +3194,8 @@ function drawGrid(){
         'opacity="'+(isA?1:0.7)+'" style="cursor:grab"/>';
       if(isA)s+='<text x="'+ix+'" y="'+(iy-4)+'" font-size="10" '+
         'fill="#a855f7">image '+Math.round(sz.w)+'×'+Math.round(sz.h)+
-        ' @ ('+Math.round(c.x)+','+Math.round(c.y)+')</text>';
+        ' @ ('+Math.round(c.x)+','+Math.round(c.y)+
+        ')'+(c.mx?' ⇄':'')+(c.my?' ⇅':'')+'</text>';
       if(selI.has(i)&&!isA)
         s+='<rect x="'+ix+'" y="'+iy+'" width="'+sz.w+'" height="'+
           sz.h+'" fill="none" stroke="#e2e8f0" stroke-width="1" '+
@@ -3422,7 +3438,8 @@ function selBBox(ix){
     miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y+p.h);});
   return{minx,maxx,miny,maxy};}
 function afterSelEdit(){
-  syncPieceInputs();updPiecesInfo();drawGrid();savePieces();renderTree();}
+  syncPieceInputs();updPiecesInfo();drawGrid();savePieces();renderTree();
+  if(window._imgFile)drawImgPreview();}
 function alignSel(mode){
   const ix=selPieceIdxs();if(ix.length<2)return;
   pushUndoNow();
@@ -3433,13 +3450,17 @@ function alignSel(mode){
     if(mode==='t')p.y=b.maxy-p.h;
     if(mode==='b')p.y=b.miny;});
   afterSelEdit();}
+// Flip mirrors the SELECTED IMAGE COPIES (the artwork that gets
+// burned), not the workpieces: a rectangle looks the same mirrored,
+// but a logo or text does not. Each copy carries its own mx/my flags
+// which the etch server applies when sampling the image.
 function flipSel(axis){
-  const ix=selPieceIdxs();if(ix.length<2)return;
+  const ix=[...selI].filter(j=>j>=0&&j<imgCopies.length);
+  if(!ix.length)return;
   pushUndoNow();
-  const b=selBBox(ix);
-  ix.forEach(i=>{const p=pieces[i];
-    if(axis==='h')p.x=b.minx+b.maxx-p.x-p.w;
-    if(axis==='v')p.y=b.miny+b.maxy-p.y-p.h;});
+  ix.forEach(j=>{const c=imgCopies[j];
+    if(axis==='h')c.mx=!c.mx;
+    else c.my=!c.my;});
   afterSelEdit();}
 on('btnAlignL',()=>alignSel('l'));
 on('btnAlignR',()=>alignSel('r'));
@@ -3481,7 +3502,8 @@ on('btnSaveCanvas',()=>{
     o[id]=el.type==='checkbox'?!!el.checked:el.value;});
   const proj={app:'atomstack-control',version:1,
     saved:new Date().toISOString(),pieces:pieces,act:actIdx,
-    imgs:imgCopies.map(c=>({x:c.x,y:c.y})),imgSel:imgSel,
+    imgs:imgCopies.map(c=>({x:c.x,y:c.y,mx:!!c.mx,my:!!c.my})),
+    imgSel:imgSel,
     img:o,grid:{spacing:$('gridSpacing').value,
       major:$('gridMajor').value,labels:$('gridLabels').checked}};
   try{
@@ -3510,7 +3532,8 @@ $('canvasFile').onchange=e=>{
       actIdx=Math.max(0,Math.min(parseInt(proj.act,10)||0,pieces.length-1));
       piece=pieces[actIdx];
       imgCopies=(Array.isArray(proj.imgs)?proj.imgs:[]).map(c=>
-        ({x:Math.round(c.x||0),y:Math.round(c.y||0)}));
+        ({x:Math.round(c.x||0),y:Math.round(c.y||0),
+          mx:!!c.mx,my:!!c.my}));
       if(!imgCopies.length)imgCopies=[{x:0,y:0}];
       imgSel=Math.max(0,Math.min(parseInt(proj.imgSel,10)||0,
         imgCopies.length-1));
@@ -3622,7 +3645,9 @@ function imgParams(){const p={name:imgName,
   white_pct:parseFloat($('imgWhite').value)||100,
   x:parseFloat($('imgX').value)||0,y:parseFloat($('imgY').value)||0,
   bg_remove:$('imgBgRemove').checked,bg_tol:parseFloat($('imgBgTol').value)||0,
-  mask:imgMaskData()};
+  mask:imgMaskData(),
+  mirror_x:!!((imgCopies[imgSel]||{}).mx),
+  mirror_y:!!((imgCopies[imgSel]||{}).my)};
   const o=piece&&piece.ovr;
   if(o){if(o.ep!=null)p.power_pct=o.ep;
     if(o.ef!=null)p.feed=o.ef;}
@@ -3791,8 +3816,13 @@ function drawImgPreview(){
     c.width=Math.max(1,Math.round(im.width*sc));
     c.height=Math.max(1,Math.round(im.height*sc));
     ctx.filter='none';
+    const cp=imgCopies[imgSel]||{};
+    ctx.save();
+    if(cp.mx||cp.my){ctx.translate(cp.mx?c.width:0,cp.my?c.height:0);
+      ctx.scale(cp.mx?-1:1,cp.my?-1:1);}
     ctx.drawImage(im,0,0,c.width,c.height);
     applyTonePreview(ctx,c.width,c.height);
+    ctx.restore();
   };
   im.src=URL.createObjectURL(f);
 }
@@ -4045,7 +4075,8 @@ on('btnImgEtch',async()=>{
   const wb=workFromBoard(c.x,c.y);
   const where=offsetActive?'the piece corner':'the board home corner';
   const batch=($('imgBatch')&&$('imgBatch').checked&&imgCopies.length>1)?
-    {pieces:imgCopies.map(q=>({x:q.x,y:q.y})),active:imgSel}:{};
+    {pieces:imgCopies.map(q=>({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my})),
+      active:imgSel}:{};
   const what='Etch this image'+(batch.pieces?
     ' at all '+batch.pieces.length+' copies':' at ('+
     Math.round(c.x)+', '+Math.round(c.y)+')')+
@@ -4094,7 +4125,8 @@ $('svgFile').onchange=e=>{const f=e.target.files[0];
 on('btnSvgCut',async()=>{
   if(!svgDoc)return;
   const batch=($('imgBatch')&&$('imgBatch').checked&&imgCopies.length>1)?
-    {pieces:imgCopies.map(q=>({x:q.x,y:q.y})),active:imgSel}:{};
+    {pieces:imgCopies.map(q=>({x:q.x,y:q.y,mx:!!q.mx,my:!!q.my})),
+      active:imgSel}:{};
   const params={name:svgDoc.name,
     width_mm:parseFloat($('svgW').value)||svgDoc.w_mm,
     x:parseFloat($('svgX').value)||0,
@@ -4150,7 +4182,7 @@ async function loadPiece(){
         shape:q.shape||'rect',r:q.r||0,ovr:q.ovr||null}));actIdx=0;
       piece=pieces[0];
       if(j.imgCopies&&j.imgCopies.length){
-        imgCopies=j.imgCopies.map(c=>({x:c.x,y:c.y}));
+        imgCopies=j.imgCopies.map(c=>({x:c.x,y:c.y,mx:!!c.mx,my:!!c.my}));
         imgSel=0;syncImgInputs();}
       syncPieceInputs();updPiecesInfo();drawGrid();return;}
   }catch(e){}
@@ -4759,7 +4791,9 @@ class Handler(BaseHTTPRequestHandler):
                 for it in (payload.get("imgCopies") or [])[:50]:
                     try:
                         icopies.append({"x": float(it.get("x", 0)),
-                                        "y": float(it.get("y", 0))})
+                                        "y": float(it.get("y", 0)),
+                                        "mx": bool(it.get("mx")),
+                                        "my": bool(it.get("my"))})
                     except (TypeError, ValueError, AttributeError):
                         pass
                 st = load_settings()
@@ -4900,6 +4934,8 @@ class Handler(BaseHTTPRequestHandler):
                     "bg_remove": bool(payload.get("bg_remove", False)),
                     "bg_tol": float(payload.get("bg_tol", 25.0)),
                     "mask_b64": payload.get("mask") or None,
+                    "mirror_x": bool(payload.get("mirror_x", False)),
+                    "mirror_y": bool(payload.get("mirror_y", False)),
                 }
                 # Optional piece-shape clip: rows are cut off at the
                 # workpiece outline. Batch mode clips against the active
@@ -4930,8 +4966,18 @@ class Handler(BaseHTTPRequestHandler):
                     for i2, pc in enumerate(batch):
                         if i2 == act:
                             continue
+                        pmx = bool(pc.get("mx"))
+                        pmy = bool(pc.get("my"))
+                        if pmx != bool(params.get("mirror_x")) or \
+                           pmy != bool(params.get("mirror_y")):
+                            # this copy is mirrored differently: rebuild
+                            r2 = build_image_gcode(**{
+                                **params, "mirror_x": pmx, "mirror_y": pmy})
+                            base = r2[0]
+                        else:
+                            base = txt
                         chunks.append(shift_gcode(
-                            txt,
+                            base,
                             float(pc.get("x", 0)) - ax,
                             float(pc.get("y", 0)) - ay))
                     txt = "\nM5\n".join(chunks)
