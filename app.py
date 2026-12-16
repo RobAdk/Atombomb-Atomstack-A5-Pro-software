@@ -3644,6 +3644,8 @@ function pieceClipGeom(c){
     w:p.w,h:p.h};}
 function updImgPropsVis(){const el=$('imgPropsCard');
   if(el)el.style.display=imgName?'':'none';}
+// a fresh upload never inherits a mirror left over from a previous image
+function resetImgMirrors(){imgCopies.forEach(c=>{c.mx=false;c.my=false;});}
 function imgParams(){const p={name:imgName,
   width:parseFloat($('imgW').value)||120,height:parseFloat($('imgH').value)||90,
   invert:$('imgInvert').checked,power_pct:parseFloat($('imgPower').value)||85,
@@ -3850,6 +3852,7 @@ $('imgFile').onchange=async e=>{
     // later uploads keep existing copies and just re-align the inputs
     if(!imgCopies.length)imgCopies=[{x:0,y:0}];
     imgSel=Math.max(0,Math.min(imgSel,imgCopies.length-1));
+    resetImgMirrors();savePieces();
     if(imgCopies.length===1)writeImgInputsToSel();
     syncImgInputs();
     $('imgInfo').textContent=j.name+' — '+j.width+'×'+j.height+' px '+j.format;
